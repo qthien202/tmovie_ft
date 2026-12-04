@@ -5,7 +5,7 @@
 TMovie sử dụng **Melos 7.x** để quản lý monorepo với **Dart Pub Workspaces**.
 
 ```
-tmovie_ft/
+tmovie/
 ├── pubspec.yaml              # Workspace root + Melos config
 ├── apps/
 │   ├── mobile/               # Mobile app (iOS + Android)
