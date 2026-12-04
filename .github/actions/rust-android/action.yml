@@ -1,0 +1,12 @@
+name: Rust for Android
+description: Rust with the Android targets and cargo-ndk, so :core:player can build libtmovie_core.so from rust/.
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: armv7-linux-androideabi,aarch64-linux-android,x86_64-linux-android
+    - uses: Swatinem/rust-cache@v2
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-ndk

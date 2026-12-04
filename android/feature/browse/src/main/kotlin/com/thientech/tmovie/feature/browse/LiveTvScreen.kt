@@ -1,5 +1,6 @@
 package com.thientech.tmovie.feature.browse
 
+import com.thientech.tmovie.core.network.RustCore
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,6 +68,24 @@ data class Channel(
 )
 
 /**
+ * A downloaded M3U through tmovie-core (rust/core/src/m3u.rs: one pass, no regex; iptv-org's index is ~11k
+ * channels), else the Kotlin [parseM3u].
+ */
+fun parseM3u(bytes: ByteArray): List<Channel> {
+    val flat = if (RustCore.loaded) runCatching { RustCore.parseM3u(bytes) }.getOrNull() else null
+    flat ?: return parseM3u(String(bytes, Charsets.UTF_8))
+    if (flat.isEmpty()) return emptyList()
+    return String(flat, Charsets.UTF_8).split('\u0002').map { r ->
+        val f = r.split('\u0001')
+        fun opt(i: Int) = f[i].ifEmpty { null }
+        Channel(
+            name = f[0], logo = opt(1), url = f[2], userAgent = opt(3), referrer = opt(4), geoBlocked = f[5] == "1",
+            country = opt(6), categories = if (f[7].isEmpty()) emptyList() else f[7].split(';'),
+        )
+    }
+}
+
+/**
  * Parses an extended M3U: `#EXTINF:-1 tvg-logo="…" http-user-agent="…",Name`, optional
  * `#EXTVLCOPT:http-…` lines, then the URL. Names lose their "(1080p)" / "[Geo-blocked]" tags.
  */
@@ -130,7 +149,7 @@ private val cache = HashMap<String, List<Channel>>()
 
 /** A playlist's channels, minus DASH (which the player doesn't play); cached for the run. */
 suspend fun loadChannels(url: String = IPTV_ORG): List<Channel> = cache[url] ?: withContext(Dispatchers.IO) {
-    parseM3u(URL(url).readText()).filter { !it.url.contains(".mpd") }
+    parseM3u(URL(url).readBytes()).filter { !it.url.contains(".mpd") }
 }.also { cache[url] = it }
 
 private fun customLists(context: Context) =

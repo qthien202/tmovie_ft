@@ -1,0 +1,22 @@
+# TMovie's Rust, one workspace: the shared core and what each app builds from it.
+#   rust/core     HLS ad filter, M3U channel lists: the one copy every app uses
+#   rust/android  JNI layer → libtmovie_core.so in the Android phone and TV apps (android/core/player)
+#   rust/wasm     WebAssembly for the web's Cloudflare functions (web/functions)
+#   web/app       the web app (Leptos), built with trunk
+[workspace]
+resolver = "2"
+members = ["rust/core", "rust/android", "rust/wasm", "web/app"]
+
+# Web builds (the app and the functions' wasm): small downloads.
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+# Android: speed over size, and a panic unwinds so RustCore can fall back to Kotlin instead of killing the app.
+[profile.android]
+inherits = "release"
+opt-level = 3
+panic = "unwind"
+strip = true

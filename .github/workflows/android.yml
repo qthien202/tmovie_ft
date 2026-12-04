@@ -5,9 +5,9 @@ name: Android
 
 on:
   push:
-    paths: ['android/**', 'private', '.github/workflows/android.yml', '.github/actions/**']
+    paths: ['android/**', 'rust/**', 'Cargo.*', 'private', '.github/workflows/android.yml', '.github/actions/**']
   pull_request:
-    paths: ['android/**', 'private', '.github/workflows/android.yml', '.github/actions/**']
+    paths: ['android/**', 'rust/**', 'Cargo.*', 'private', '.github/workflows/android.yml', '.github/actions/**']
   workflow_dispatch:
 
 concurrency:
@@ -33,6 +33,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - uses: ./.github/actions/rust-android
+
+      - name: Rust core tests
+        run: cargo test -p tmovie-core
 
       - uses: gradle/actions/setup-gradle@v4
 

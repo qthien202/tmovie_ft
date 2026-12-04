@@ -17,9 +17,3 @@ web-sys = { version = "0.3", features = [
   "CanvasRenderingContext2d", "HtmlInputElement", "Storage", "Navigator", "PointerEvent", "Event", "EventTarget",
   "DomTokenList", "Location", "console", "ServiceWorkerContainer", "ScrollToOptions", "ScrollBehavior", "ShareData","DomRect","MouseEvent","KeyboardEvent","CssStyleDeclaration","TimeRanges","MediaQueryList","HtmlDivElement","ScrollIntoViewOptions","ScrollLogicalPosition","MediaError","History",
 ] }
-
-[profile.release]
-opt-level = "z"
-lto = true
-codegen-units = 1
-panic = "abort"

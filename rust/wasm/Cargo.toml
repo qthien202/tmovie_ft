@@ -1,0 +1,11 @@
+[package]
+name = "tmovie-wasm"
+version = "0.1.0"
+edition = "2021"
+description = "tmovie-core as WebAssembly for the web's Cloudflare functions; build.sh writes web/functions/_core/core.wasm."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tmovie-core = { path = "../core" }
