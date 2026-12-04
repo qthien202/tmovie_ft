@@ -23,8 +23,12 @@ extern "C" {
     pub fn open(url: &str);
     #[wasm_bindgen(js_namespace = tm)]
     pub fn fullscreen(el: &web_sys::Element);
-    #[wasm_bindgen(js_namespace = tm, js_name = nativeFull)]
-    pub fn native_full(v: &web_sys::HtmlVideoElement);
+    #[wasm_bindgen(js_namespace = tm, js_name = canFull)]
+    pub fn can_full() -> bool;
+    #[wasm_bindgen(js_namespace = tm)]
+    pub fn immerse(el: &web_sys::Element);
+    #[wasm_bindgen(js_namespace = tm)]
+    pub fn leave();
 }
 
 /// "r,g,b" of the image's tuned average colour, as ColorSampler.kt.
@@ -33,14 +37,6 @@ pub async fn tint_of(url: &str) -> Option<String> {
 }
 
 pub fn now() -> f64 { js_sys::Date::now() }
-
-
-/// iPhone/iPad (iPadOS reports a Mac with touch): films play in iOS's own player there.
-pub fn ios() -> bool {
-    let Some(n) = web_sys::window().map(|w| w.navigator()) else { return false };
-    let ua = n.user_agent().unwrap_or_default();
-    ua.contains("iPhone") || ua.contains("iPad") || ua.contains("iPod") || (ua.contains("Macintosh") && n.max_touch_points() > 1)
-}
 
 fn media(q: &str) -> bool { web_sys::window().and_then(|w| w.match_media(q).ok().flatten()).is_some_and(|m| m.matches()) }
 

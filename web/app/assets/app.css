@@ -536,11 +536,3 @@ img[src=""] { display:none; }
 .acct .out { padding:8px; cursor:pointer; } .acct .out svg { width:24px; height:24px; }
 .tab-av { width:28px; height:28px; border-radius:50%; object-fit:cover; border:1px solid rgba(255,255,255,.5); }
 .tab-av.on { border:2px solid var(--brand-light); }
-
-/* iPhone/iPad: iOS's own player and controls; ours is only a back button above the 16:9 picture. */
-.player.native .p-ui, .player.native .surface, .player.native .pscrim, .player.native .dimmer, .player.native .nextc, .player.native .pspin,
-.player.native .dbl, .player.native .hud, .player.native .ppanel, .player.native .offline { display:none !important; }
-.player.native video { top:50%; bottom:auto; height:auto; aspect-ratio:16/9; transform:translateY(-50%); }
-@media (orientation: landscape) { .player.native video { top:0; bottom:0; height:100%; aspect-ratio:auto; transform:none; } }
-.nat-back { position:absolute; z-index:2; top:calc(var(--top) + 12px); left:16px; }
-@media (orientation: landscape) { .nat-back { top:16px; left:calc(var(--left) + 16px); } }

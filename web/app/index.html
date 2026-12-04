@@ -113,13 +113,22 @@ window.tm = {
     return false;
   },
   open(url) { window.open(url, '_blank'); },
-  nativeFull(v) { try { if (v.webkitEnterFullscreen && !v.webkitDisplayingFullscreen) v.webkitEnterFullscreen(); } catch (e) {} },
-  // iPhone has no element full screen (and a web app can't hide the status bar while upright): it gets iOS's own player.
+  canFull() { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); },
   fullscreen(el) {
-    const v = el.querySelector('video');
-    if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && v && v.webkitEnterFullscreen) return v.webkitEnterFullscreen();
-    if (document.fullscreenElement || document.webkitFullscreenElement) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+    if (!this.canFull()) return;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return this.leave();
+    this.immerse(el);
+  },
+  // Phones: the player takes the whole screen (status and navigation bars hidden) and turns landscape, like the app.
+  // iPhone has no element full screen: there iOS hides the status bar once the phone is turned sideways.
+  immerse(el) {
+    if (!this.canFull()) return;
+    Promise.resolve((el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' }))
+      .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+  },
+  leave() {
+    try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {}
+    if (document.fullscreenElement || document.webkitFullscreenElement) Promise.resolve((document.exitFullscreen || document.webkitExitFullscreen).call(document)).catch(() => {});
   },
 };
 // Firebase (same project as the phone apps): Google sign-in, members/{uid}, entitlements, library sync.

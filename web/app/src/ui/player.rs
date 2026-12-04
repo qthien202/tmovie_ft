@@ -60,12 +60,11 @@ pub fn Player(p: Play) -> impl IntoView {
     let size = RwSignal::new(glue::win());
     // Desktop: a control bar along the bottom, as streaming sites have, instead of the phone's controls.
     // Any window with a mouse, narrow or tall included; only a phone or tablet held upright turns the player sideways.
-    let native = glue::ios();
-    let wide = glue::mouse() && !native;
+    let wide = glue::mouse();
     let (vol, muted) = (RwSignal::new(1.0f64), RwSignal::new(false));
     let hover_at = RwSignal::new(None::<f64>);
     let flash = RwSignal::new(None::<(f64, bool)>);
-    let turns = move |w: f64, h: f64| h > w && !wide && !native;
+    let turns = move |w: f64, h: f64| h > w && !wide;
     let rotated = move || { let (w, h) = size.get(); turns(w, h) };
 
     let ep = move |s: usize, i: usize| det.with_value(|d| d.episodes.get(s).and_then(|sv| sv.server_data.get(i).cloned()));
@@ -99,23 +98,14 @@ pub fn Player(p: Play) -> impl IntoView {
         glue::attach(&el, &url, resume_at.get_value());
         let _ = el.set_attribute("autoplay", "");
     };
-    // iPhone/iPad: iOS's own full-screen player (no playsinline, so playing opens it); leaving it closes ours.
-    let switching = StoredValue::new(false);
-    // Asks iOS for its full-screen player once, when playback starts; iOS may refuse outside a tap, then the
-    // full-screen button in its controls does it.
-    let full_once = StoredValue::new(false);
-    let switch = move |s: usize, i: usize| { switching.set_value(true); save(); server.set(s); index.set(i); load(None); save(); };
-    let close = move || { save(); snap(); glue::wake(false); n.play.set(None); n.bump(); };
-
-    // Leaving iOS's player (Xong / swipe down) leaves ours too, except while it hops to the next episode.
-    if native {
+    let switch = move |s: usize, i: usize| { save(); server.set(s); index.set(i); load(None); save(); };
+    let close = move || { save(); snap(); glue::wake(false); if !wide { glue::leave() } n.play.set(None); n.bump(); };
+    // Phones and tablets: full screen and landscape from the tap that opened the player (still a user gesture).
+    if !wide {
         Effect::new(move |done: Option<bool>| {
             if done == Some(true) { return true; }
-            let Some(el) = video.get() else { return false };
-            use wasm_bindgen::JsCast;
-            let cb = wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || if !switching.get_value() { close() });
-            let _ = el.add_event_listener_with_callback("webkitendfullscreen", cb.as_ref().unchecked_ref());
-            cb.forget();
+            let Some(r) = root.get() else { return false };
+            glue::immerse(&r);
             true
         });
     }
@@ -313,9 +303,9 @@ pub fn Player(p: Play) -> impl IntoView {
     let title = film.name.clone();
 
     view! {
-        <div class="player" node_ref=root style=rot_style class:idle=move || !controls.get() class:native=native
+        <div class="player" node_ref=root style=rot_style class:idle=move || !controls.get()
             on:mousemove=move |e| if e.movement_x() != 0 || e.movement_y() != 0 { poke() }>
-            <video node_ref=video playsinline=!native controls=native crossorigin="anonymous" poster=poster
+            <video node_ref=video playsinline=true crossorigin="anonymous" poster=poster
                 class:zoom=move || fit.get() == 1 class:fill=move || fit.get() == 2
                 prop:playbackRate=move || speed.get()
                 on:loadedmetadata=move |_| if let Some(el) = video.get_untracked() {
@@ -336,7 +326,7 @@ pub fn Player(p: Play) -> impl IntoView {
                     let b = el.buffered();
                     if b.length() > 0 { buffered.set(b.end(b.length() - 1).unwrap_or(0.0)); }
                 }
-                on:playing=move |_| { switching.set_value(false); if native && !full_once.get_value() { full_once.set_value(true); if let Some(v) = video.get_untracked() { glue::native_full(&v) } } playing.set(true); buffering.set(false); ended.set(false); error.set(false); glue::wake(true); }
+                on:playing=move |_| { playing.set(true); buffering.set(false); ended.set(false); error.set(false); glue::wake(true); }
                 on:pause=move |_| { playing.set(false); snap(); save(); poke(); glue::wake(false); }
                 on:waiting=move |_| buffering.set(true)
                 on:canplay=move |_| buffering.set(false)
@@ -350,9 +340,6 @@ pub fn Player(p: Play) -> impl IntoView {
                     match next_index() { Some(i) if !cancelled.get_untracked() => switch(server.get_untracked(), i), _ => ended.set(true) }
                 }>
             </video>
-            {native.then(|| view! {
-                <div class="nat-back ricon glass" style="width:44px;height:44px" aria-label="Quay lại" on:click=move |_| close()><Icon d=ic::BACK /></div>
-            })}
             <div class="pscrim" style:opacity=move || if controls.get() && !locked.get() { "1" } else { "0" }></div>
             <div class="dimmer" style:opacity=move || ((1.0 - bright.get()) * 0.85).to_string()></div>
             <div class="surface" on:pointerdown=down on:pointermove=mv on:pointerup=up on:pointercancel=move |_| { touch.set_value(None); pointers.set_value(vec![]); hud.set(None); }
@@ -445,7 +432,10 @@ pub fn Player(p: Play) -> impl IntoView {
                                 })}
                                 <div class="ricon glass" style="width:44px;height:44px" aria-label="Khoá màn hình" on:click=move |_| { locked.set(true); panel.set(None); }><Icon d=ic::LOCK_OPEN /></div>
                                 <div class="ricon glass" style="width:44px;height:44px" aria-label="Hình trong hình" on:click=move |_| if let Some(v) = video.get_untracked() { glue::pip(&v) }><Icon d=ic::PIP /></div>
-                                <div class="ricon glass" style="width:44px;height:44px" aria-label="Toàn màn hình" on:click=move |_| if let Some(p) = root.get_untracked() { glue::fullscreen(&p) }><Icon d=ic::EXPAND /></div>
+                                // iPhone has no full screen for a page: turning the phone sideways is how.
+                                {glue::can_full().then(|| view! {
+                                    <div class="ricon glass" style="width:44px;height:44px" aria-label="Toàn màn hình" on:click=move |_| if let Some(p) = root.get_untracked() { glue::fullscreen(&p) }><Icon d=ic::EXPAND /></div>
+                                })}
                                 <div class="ricon glass" style="width:44px;height:44px" aria-label="Cài đặt" on:click=move |_| panel.set(Some(Panel::Settings))><Icon d=ic::SETTINGS /></div>
                                 {many.then(|| view! {
                                     <div class="ricon glass" style="width:44px;height:44px" aria-label="Danh sách tập" on:click=move |_| panel.set(Some(Panel::Episodes))><Icon d=ic::LIBRARY /></div>
