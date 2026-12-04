@@ -5,7 +5,7 @@
 #   web/app       the web app (Leptos), built with trunk
 [workspace]
 resolver = "2"
-members = ["rust/core", "rust/android", "rust/wasm", "web/app"]
+members = ["private/rust/core", "private/rust/bindgen", "rust/android", "rust/wasm", "web/app"]
 
 # Web builds (the app and the functions' wasm): small downloads.
 [profile.release]

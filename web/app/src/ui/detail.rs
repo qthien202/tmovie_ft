@@ -25,7 +25,7 @@ pub fn DetailPage(film: Film) -> impl IntoView {
                     if let Some(g) = det.film.category.first().and_then(|c| c.slug.clone()) {
                         let me = s.clone();
                         spawn_local(async move {
-                            let p = api::list(&Source::Genre(g), 1, &Filter::default()).await.map(|p| p.items).unwrap_or_default();
+                            let p = api::list(&Source::Genre { slug: g }, 1, &Filter::default()).await.map(|p| p.items).unwrap_or_default();
                             similar.set(p.into_iter().filter(|f| f.slug != me).collect());
                         });
                     }
@@ -57,8 +57,8 @@ pub fn DetailPage(film: Film) -> impl IntoView {
         let Some(det) = d.get_untracked() else { return };
         if !n.start(det, true) { n.toast("Phim này chưa có link phát") }
     };
-    let thumb0 = film.thumb();
-    let art = Signal::derive(move || d.with(|d| d.as_ref().map(|d| d.film.thumb())).filter(|s| !s.is_empty()).unwrap_or_else(|| thumb0.clone()));
+    let thumb0 = film.thumb.clone();
+    let art = Signal::derive(move || d.with(|d| d.as_ref().map(|d| d.film.thumb.clone())).filter(|s| !s.is_empty()).unwrap_or_else(|| thumb0.clone()));
 
     view! {
         <div class="scroll" on:scroll=move |e| scroll_y.set(scroll_top(&e))>
@@ -71,7 +71,7 @@ pub fn DetailPage(film: Film) -> impl IntoView {
                     {move || cur().origin_name.filter(|o| !o.trim().is_empty()).map(|o| view! { <div class="orig">{o}</div> })}
                     {move || { let f = cur(); view! {
                         <div class="meta-row">
-                            {f.rating().map(|r| view! { <span class="st">{format!("★ {r:.1}")}</span> })}
+                            {f.rating.map(|r| view! { <span class="st">{format!("★ {r:.1}")}</span> })}
                             {f.year.map(|y| view! { <span class="yr">{y}</span> })}
                             {f.quality.clone().filter(|q| !q.is_empty()).map(|q| view! { <span class="q">{q}</span> })}
                             {f.episode_current.clone().map(|e| view! { <span>{e}</span> })}
@@ -150,11 +150,11 @@ pub fn DetailPage(film: Film) -> impl IntoView {
 fn Episodes(d: Detail, stills: Vec<String>) -> impl IntoView {
     let n = nav();
     let rec = store::watch(&d.film.slug);
-    let server = RwSignal::new(rec.as_ref().map(|w| w.server).filter(|s| *s < d.episodes.len()).unwrap_or(0));
-    let range = RwSignal::new(rec.as_ref().filter(|w| w.server == server.get_untracked()).map(|w| w.episode / 50).unwrap_or(0));
+    let server = RwSignal::new(rec.as_ref().map(|w| w.server as usize).filter(|s| *s < d.episodes.len()).unwrap_or(0));
+    let range = RwSignal::new(rec.as_ref().filter(|w| w.server as usize == server.get_untracked()).map(|w| w.episode as usize / 50).unwrap_or(0));
     let det = StoredValue::new(d);
     let eps = move || det.with_value(|d| d.episodes.get(server.get()).map(|s| s.server_data.clone()).unwrap_or_default());
-    let thumb = det.with_value(|d| d.film.thumb());
+    let thumb = det.with_value(|d| d.film.thumb.clone());
     let server_menu = move |e: web_sys::MouseEvent| {
         let items = det.with_value(|d| d.episodes.iter().enumerate().map(|(i, s)| {
             MenuItem::new(s.server_name.clone().unwrap_or_else(|| format!("Server {}", i + 1)), server.get_untracked() == i, move || { server.set(i); range.set(0); })
@@ -192,10 +192,10 @@ fn Episodes(d: Detail, stills: Vec<String>) -> impl IntoView {
                 eps().into_iter().enumerate().skip(r * 50).take(50).map(|(i, ep)| {
                     let still = if stills.is_empty() { thumb.clone() } else { api::tmdb(&stills[i % stills.len()], "w300") };
                     let slug = ep.slug.clone().unwrap_or_default();
-                    let progress = rec.as_ref().map(|w| w.progress(&slug)).unwrap_or(0.0);
-                    let now = rec.as_ref().is_some_and(|w| w.server == s && w.episode == i);
+                    let progress = rec.as_ref().map(|w| tmovie_core::library::watch_progress(w, slug.clone())).unwrap_or(0.0);
+                    let now = rec.as_ref().is_some_and(|w| w.server as usize == s && w.episode as usize == i);
                     let name = ep.name.clone().filter(|x| !x.is_empty()).unwrap_or_else(|| format!("Tập {}", i + 1));
-                    let off = ep.stream().is_none();
+                    let off = ep.stream.as_deref().is_none();
                     view! {
                         <div class="ep-row" class:off=off on:click=move |_| {
                             let detail = det.get_value();

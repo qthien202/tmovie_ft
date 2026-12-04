@@ -19,7 +19,7 @@ pub fn Search() -> impl IntoView {
     let top = RwSignal::new(Vec::<Film>::new());
     spawn_local(async move { genres.set(api::taxonomy("the-loai").await) });
     spawn_local(async move {
-        top.set(api::list(&Source::Type("phim-moi-cap-nhat".into()), 1, &Filter::default()).await.map(|p| p.items).unwrap_or_default())
+        top.set(api::list(&Source::Type { slug: "phim-moi-cap-nhat".into() }, 1, &Filter::default()).await.map(|p| p.items).unwrap_or_default())
     });
     Effect::new(move |prev: Option<Option<TimeoutHandle>>| {
         if let Some(Some(h)) = prev { h.clear(); }
@@ -31,10 +31,10 @@ pub fn Search() -> impl IntoView {
         set_timeout_with_handle(move || {
             term.set(t.clone());
             pager.reset();
-            pager.more(Source::Search(t), Filter::default());
+            pager.more(Source::Search { keyword: t }, Filter::default());
         }, Duration::from_millis(400)).ok()
     });
-    let more = move || { let t = term.get_untracked(); if !t.is_empty() { pager.more(Source::Search(t), Filter::default()) } };
+    let more = move || { let t = term.get_untracked(); if !t.is_empty() { pager.more(Source::Search { keyword: t }, Filter::default()) } };
     view! {
         <div class="scroll narrow" on:scroll=move |e| if near_end(&e) { more() }>
             <div class="s-head">
@@ -56,12 +56,12 @@ pub fn Search() -> impl IntoView {
                             let name = c.name.clone().unwrap_or_default();
                             let slug = c.slug.clone().unwrap_or_default();
                             let n2 = name.clone();
-                            view! { <div class="gchip glass press" on:click=move |_| n.list(n2.clone(), Source::Genre(slug.clone()))>{name}</div> }
+                            view! { <div class="gchip glass press" on:click=move |_| n.list(n2.clone(), Source::Genre { slug: slug.clone() })>{name}</div> }
                         }).collect_view()}
                     </HScroll>
                     <div class="section-title" style="padding:28px 16px 12px">"Tìm kiếm hàng đầu"</div>
                     {move || top.get().into_iter().map(|f| {
-                        let src = f.thumb();
+                        let src = f.thumb.clone();
                         let name = f.name.clone();
                         view! {
                             <div class="tops press" on:click=move |_| n.open(f.clone())>

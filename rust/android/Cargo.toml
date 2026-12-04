@@ -9,5 +9,5 @@ name = "tmovie_core"
 crate-type = ["cdylib"]
 
 [dependencies]
-tmovie-core = { path = "../core" }
+tmovie-core = { path = "../../private/rust/core" }
 jni = "0.21"

@@ -1,7 +1,0 @@
-[package]
-name = "tmovie-core"
-version = "0.1.0"
-edition = "2021"
-description = "TMovie's shared processing in Rust: HLS ad filter and M3U channel lists. Used by the Android apps (JNI, ../android) and the web (WebAssembly, ../wasm)."
-
-[dependencies]

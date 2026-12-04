@@ -71,8 +71,8 @@ pub fn Player(p: Play) -> impl IntoView {
     let cur = move || ep(server.get(), index.get());
     let ep_name = move || cur().map(|e| api::ep_label(e.name.as_deref().unwrap_or(""))).unwrap_or_default();
     let next_index = move || {
-        let (s, i) = (server.get(), index.get());
-        det.with_value(|d| d.episodes.get(s).and_then(|sv| sv.server_data.iter().enumerate().skip(i + 1).find(|(_, e)| e.stream().is_some()).map(|(k, _)| k)))
+        let at = tmovie_core::library::EpisodeRef { server: server.get() as u32, index: index.get() as u32 };
+        det.with_value(|d| tmovie_core::library::next_episode(d, at)).map(|n| n.index as usize)
     };
     let many = det.with_value(|d| d.episodes.len() > 1 || d.episodes.iter().any(|s| s.server_data.len() > 1));
     let poke = move || { touched.set_value(glue::now()); controls.set(true); };
@@ -91,7 +91,7 @@ pub fn Player(p: Play) -> impl IntoView {
     let load = move |at: Option<f64>| {
         let Some(el) = video.get_untracked() else { return };
         let Some(e) = cur() else { return };
-        let Some(url) = e.stream().map(String::from) else { error.set(true); return };
+        let Some(url) = e.stream.as_deref().map(String::from) else { error.set(true); return };
         error.set(false); ended.set(false); buffering.set(true); cancelled.set(false); pos.set(0.0); dur.set(0.0);
         let slug = e.slug.clone().unwrap_or_default();
         resume_at.set_value(at.unwrap_or_else(|| store::watch(&film_s.with_value(|f| f.slug.clone())).and_then(|w| w.positions.get(&slug).copied()).unwrap_or(0.0)));
@@ -298,7 +298,7 @@ pub fn Player(p: Play) -> impl IntoView {
     };
     let play_icon = move || if playing.get() { ic::PAUSE } else if ended.get() { ic::ROT_L } else { ic::PLAY };
     // phimimg.com sends no CORS headers and the <video> is crossorigin (for the frame grab), so its poster goes through /img.
-    let poster = Some(film.thumb()).filter(|t| !t.is_empty())
+    let poster = Some(film.thumb.clone()).filter(|t| !t.is_empty())
         .map(|t| if t.contains("://phimimg.com/") { format!("/img?u={}", api::enc(&t)) } else { t }).unwrap_or_default();
     let title = film.name.clone();
 
@@ -481,7 +481,7 @@ pub fn Player(p: Play) -> impl IntoView {
                 let name = ep(server.get_untracked(), i).and_then(|e| e.name).map(|x| api::ep_label(&x)).unwrap_or_default();
                 view! {
                     <div class="nextc glass" class:up=move || controls.get()>
-                        <div class="th"><Img src=film_s.with_value(|f| f.thumb()) /><b>{move || (dur.get() - pos.get()).ceil().max(0.0).to_string()}</b></div>
+                        <div class="th"><Img src=film_s.with_value(|f| f.thumb.clone()) /><b>{move || (dur.get() - pos.get()).ceil().max(0.0).to_string()}</b></div>
                         <div class="c">
                             <small>"TẬP TIẾP THEO"</small>
                             <span class="n">{name}</span>
@@ -556,7 +556,7 @@ fn EpisodesPanel(panel: RwSignal<Option<Panel>>, det: StoredValue<api::Detail>, 
                     det.with_value(|d| d.episodes.get(s).map(|sv| sv.server_data.clone()).unwrap_or_default()).into_iter().enumerate().map(|(i, e)| {
                         let on = server.get() == s && index.get() == i;
                         let label = e.name.clone().filter(|x| !x.is_empty()).unwrap_or_else(|| (i + 1).to_string());
-                        view! { <span class:on=on class:off=e.stream().is_none() on:click=move |_| { panel.set(None); switch.run((s, i)); }>{label}</span> }
+                        view! { <span class:on=on class:off=e.stream.as_deref().is_none() on:click=move |_| { panel.set(None); switch.run((s, i)); }>{label}</span> }
                     }).collect_view()
                 }}
             </div>

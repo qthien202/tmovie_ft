@@ -75,8 +75,8 @@ pub fn spinner(size: u32) -> impl IntoView {
 #[component]
 pub fn PosterCard(film: Film, #[prop(optional)] cell: bool) -> impl IntoView {
     let n = nav();
-    let badge = film.badge();
-    let src = film.poster();
+    let badge = film.badge.clone();
+    let src = film.poster.clone();
     let name = film.name.clone();
     let facts = film.year.map(|y| y.to_string()).into_iter()
         .chain(film.quality.clone().filter(|q| !q.is_empty()))
@@ -150,10 +150,10 @@ pub fn poster_shelf(title: String, more: Option<(String, Source)>, films: Option
 pub fn ContinueCard(w: store::Watch) -> impl IntoView {
     let n = nav();
     let busy = RwSignal::new(false);
-    let img = store::frame(&w.film.slug).unwrap_or_else(|| w.film.thumb());
+    let img = store::frame(&w.film.slug).unwrap_or_else(|| w.film.thumb.clone());
     let ep = api::ep_label(&w.episode_name);
-    let pct = w.last_progress().max(0.03) * 100.0;
-    let left = w.minutes_left();
+    let pct = tmovie_core::library::watch_progress(&w, w.episode_slug.clone()).max(0.03) * 100.0;
+    let left = tmovie_core::library::minutes_left(&w);
     let slug = w.film.slug.clone();
     view! {
         <div class="cont" on:click=move |_| if !busy.get_untracked() { n.play_slug(slug.clone(), busy) }>
@@ -229,7 +229,7 @@ pub fn open_picker(n: Nav, countries: bool, filter: Option<RwSignal<Option<Categ
         None => if let Some(c) = c {
             let slug = c.slug.unwrap_or_default();
             let name = c.name.unwrap_or_else(|| slug.clone());
-            n.list(name, if countries { Source::Country(slug) } else { Source::Genre(slug) });
+            n.list(name, if countries { Source::Country { slug: slug } } else { Source::Genre { slug: slug } });
         },
     });
     let selected = filter.and_then(|f| f.get_untracked()).and_then(|c| c.slug);
@@ -289,7 +289,7 @@ pub fn CountryShelf() -> impl IntoView {
     view! {
         <Shelf title="Phim theo quốc gia">
             {COUNTRIES.iter().map(|(flag, name, slug)| view! {
-                <div class="country-tile press" on:click=move |_| n.list(*name, Source::Country(slug.to_string()))>
+                <div class="country-tile press" on:click=move |_| n.list(*name, Source::Country { slug: slug.to_string() })>
                     <span class="fl">{*flag}</span><b>{*name}</b>
                 </div>
             }).collect_view()}
@@ -305,7 +305,7 @@ pub fn fan(films: &[Film], w: f64) -> impl IntoView {
         let f = films.get(k)?;
         let (dx, r, dy) = CFG[k];
         let style = format!("width:{w}px;height:{}px;left:calc(50% - {}px);transform:translate({}px,{dy}px) rotate({r}deg)", w * 1.48, w / 2.0, dx * w);
-        Some(view! { <Img src=f.poster() style=style /> })
+        Some(view! { <Img src=f.poster.clone() style=style /> })
     }).collect_view()
 }
 
@@ -380,7 +380,7 @@ impl Pager {
                         let new: Vec<Film> = pg.items.into_iter().filter(|f| !have.contains(&f.slug)).collect();
                         added += new.len();
                         self.items.update(|v| v.extend(new));
-                        if p >= pg.total_pages { self.done.set(true); break; }
+                        if p >= pg.total_pages as i64 { self.done.set(true); break; }
                     }
                     Err(_) => { self.failed.set(true); break; }
                 }

@@ -26,9 +26,9 @@ const COLLECTIONS: [(&str, &str, &str, &str, &str, &str); 4] = [
 
 fn source(kind: &str, slug: &str) -> Source {
     match kind {
-        "g" => Source::Genre(slug.into()),
-        "c" => Source::Country(slug.into()),
-        _ => Source::Type(slug.into()),
+        "g" => Source::Genre { slug: slug.into() },
+        "c" => Source::Country { slug: slug.into() },
+        _ => Source::Type { slug: slug.into() },
     }
 }
 
@@ -53,9 +53,9 @@ pub fn Explore() -> impl IntoView {
     });
     for (i, m) in MOODS.iter().enumerate() { let s = source(m.2, m.3); spawn_local(async move { moods[i].set(page1(s).await) }); }
     for (i, c) in COLLECTIONS.iter().enumerate() { let s = source(c.2, c.3); spawn_local(async move { cols[i].set(page1(s).await) }); }
-    spawn_local(async move { feeds[0].set(Some(page1(Source::Type("phim-sap-chieu".into())).await)) });
+    spawn_local(async move { feeds[0].set(Some(page1(Source::Type { slug: "phim-sap-chieu".into() }).await)) });
     spawn_local(async move {
-        let bo = page1(Source::Type("phim-bo".into())).await;
+        let bo = page1(Source::Type { slug: "phim-bo".into() }).await;
         let cur = |f: &Film| f.episode_current.clone().unwrap_or_default();
         feeds[1].set(Some(bo.iter().filter(|f| cur(f).starts_with("Tập")).cloned().collect()));
         feeds[2].set(Some(bo.into_iter().filter(|f| cur(f).to_lowercase().contains("hoàn tất")).collect()));
@@ -68,7 +68,7 @@ pub fn Explore() -> impl IntoView {
                 <HScroll class="stories">
                     {move || hot.get().into_iter().take(12).enumerate().map(|(i, f)| {
                         let label = format!("{}{}", if i < 3 { "🔥 " } else { "" }, short_name(&f.name));
-                        let src = f.poster();
+                        let src = f.poster.clone();
                         view! {
                             <div class="story press" on:click=move |_| n.open(f.clone())>
                                 <div class="ring"><div><Img src=src /></div></div>
@@ -136,9 +136,9 @@ fn FeedCard(film: Film) -> impl IntoView {
     let f = film.clone();
     view! {
         <div class="feed">
-            <div class="press" on:click=move |_| n.open(f.clone())><Img src=film.thumb() class="th" /></div>
+            <div class="press" on:click=move |_| n.open(f.clone())><Img src=film.thumb.clone() class="th" /></div>
             <div class="row2">
-                <div><b>{film.name.clone()}</b><span class="m">{film.meta_line()}</span><span class="g2">{film.genre_line()}</span></div>
+                <div><b>{film.name.clone()}</b><span class="m">{film.meta_line.clone()}</span><span class="g2">{film.genre_line.clone()}</span></div>
                 <SaveButton film=film style=SaveStyle::Column />
             </div>
         </div>
@@ -171,7 +171,7 @@ fn Shuffle(hot: RwSignal<Vec<Film>>) -> impl IntoView {
     view! {
         <div class="shuffle glass">
             <div class="reel" class:spin=move || spinning.get()>
-                {move || face().map(|f| view! { <Img src=f.poster() /> })}
+                {move || face().map(|f| view! { <Img src=f.poster.clone() /> })}
             </div>
             <div class="col">
                 <span class="lbl">{move || if pick.with(|p| p.is_some()) { "TMOVIE CHỌN CHO BẠN" } else { "KHÔNG BIẾT XEM GÌ?" }}</span>

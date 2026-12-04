@@ -8,4 +8,4 @@ description = "tmovie-core as WebAssembly for the web's Cloudflare functions; bu
 crate-type = ["cdylib"]
 
 [dependencies]
-tmovie-core = { path = "../core" }
+tmovie-core = { path = "../../private/rust/core" }

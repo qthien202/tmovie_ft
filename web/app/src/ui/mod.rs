@@ -104,18 +104,11 @@ impl Nav {
     }
     /// Player.start: the last-watched episode, else the first playable one. False when nothing plays.
     pub fn start(&self, d: Detail, from_detail: bool) -> bool {
-        // By episode name first (synced history only has the name), then by the saved indices.
-        let playable = |s: usize, i: usize| d.episodes.get(s).and_then(|sv| sv.server_data.get(i)).is_some_and(|e| e.stream().is_some());
-        let resume = store::watch(&d.film.slug).and_then(|w| {
-            let by_name = |s: usize| d.episodes.get(s)?.server_data.iter().position(|e| e.name.as_deref() == Some(w.episode_name.as_str()) && e.stream().is_some());
-            by_name(w.server).map(|i| (w.server, i))
-                .or_else(|| (0..d.episodes.len()).find_map(|s| by_name(s).map(|i| (s, i))))
-                .or_else(|| playable(w.server, w.episode).then_some((w.server, w.episode)))
-        });
-        let first = || d.episodes.iter().enumerate().find_map(|(s, sv)| sv.server_data.iter().position(|e| e.stream().is_some()).map(|i| (s, i)));
-        match resume.or_else(first) {
-            Some((server, index)) => {
-                self.play.set(Some(Play { detail: d, server, index, from_detail }));
+        // The core decides: the episode last watched, else the first playable one.
+        let at = tmovie_core::library::start_episode(&d, store::watch(&d.film.slug));
+        match at {
+            Some(at) => {
+                self.play.set(Some(Play { detail: d, server: at.server as usize, index: at.index as usize, from_detail }));
                 true
             }
             None => false,
@@ -186,7 +179,7 @@ fn Onboarding(done: RwSignal<bool>) -> impl IntoView {
     spawn_local(async move {
         let mut all = vec![];
         for p in 1..=2 {
-            if let Ok(pg) = api::list(&Source::Type("phim-moi-cap-nhat".into()), p, &Default::default()).await { all.extend(pg.items); }
+            if let Ok(pg) = api::list(&Source::Type { slug: "phim-moi-cap-nhat".into() }, p, &Default::default()).await { all.extend(pg.items); }
         }
         posters.set(all);
     });
@@ -210,7 +203,7 @@ fn Onboarding(done: RwSignal<bool>) -> impl IntoView {
                     let all = posters.get();
                     (0..4).map(|c| {
                         let col: Vec<Film> = all.iter().skip(c).step_by(4).cloned().collect();
-                        view! { <div class="colm">{col.into_iter().map(|f| view! { <Img src=f.poster() /> }).collect_view()}</div> }
+                        view! { <div class="colm">{col.into_iter().map(|f| view! { <Img src=f.poster.clone() /> }).collect_view()}</div> }
                     }).collect_view()
                 }}
             </div>
@@ -315,7 +308,7 @@ fn Shell() -> impl IntoView {
             }).collect_view()}
             {[("Phim bộ", "phim-bo"), ("Phim lẻ", "phim-le"), ("TV Shows", "tv-shows"), ("Hoạt hình", "hoat-hinh")].into_iter().map(|(label, slug)| view! {
                 <span class="tn" class:on=move || n.stack.with(|s| matches!(s.last(), Some((_, Route::List(t, _))) if t == label))
-                    on:click=move |_| n.list(label, Source::Type(slug.into()))>{label}</span>
+                    on:click=move |_| n.list(label, Source::Type { slug: slug.into() })>{label}</span>
             }).collect_view()}
             <GenrePickerPill countries=true />
             <GenrePickerPill countries=false />

@@ -12,9 +12,9 @@ use crate::api::{Detail, Filter};
 use crate::glue;
 
 fn rails() -> Vec<(&'static str, &'static str, Source)> {
-    let t = |s: &str| Source::Type(s.into());
-    let c = |s: &str| Source::Country(s.into());
-    let g = |s: &str| Source::Genre(s.into());
+    let t = |s: &str| Source::Type { slug: s.into() };
+    let c = |s: &str| Source::Country { slug: s.into() };
+    let g = |s: &str| Source::Genre { slug: s.into() };
     vec![
         ("Mới cập nhật", "Mới cập nhật", t("phim-moi-cap-nhat")),
         ("Phim Hàn Quốc", "Hàn Quốc", c("han-quoc")),
@@ -42,11 +42,11 @@ struct HomeData {
 async fn freshest() -> Vec<Film> {
     let mut all = vec![];
     for p in 1..=2 {
-        if let Ok(pg) = api::list(&Source::Type("phim-moi-cap-nhat".into()), p, &Filter::default()).await { all.extend(pg.items); }
+        if let Ok(pg) = api::list(&Source::Type { slug: "phim-moi-cap-nhat".into() }, p, &Filter::default()).await { all.extend(pg.items); }
     }
     let big = |f: &Film| f.country.iter().any(|c| matches!(c.slug.as_deref(), Some("han-quoc" | "trung-quoc" | "au-my")));
     all.sort_by_key(|f| !big(f));
-    all.into_iter().filter(|f| !f.is_animation()).take(10).collect()
+    all.into_iter().filter(|f| !f.is_animation).take(10).collect()
 }
 
 impl HomeData {
@@ -55,7 +55,7 @@ impl HomeData {
         for r in self.rails { r.set(None); }
         spawn_local(async move {
             let hot = api::hot().await;
-            let mut hero: Vec<Film> = hot.as_ref().map(|h| h.films.iter().filter(|f| !f.is_animation()).take(12).cloned().collect()).unwrap_or_default();
+            let mut hero: Vec<Film> = hot.as_ref().map(|h| h.films.iter().filter(|f| !f.is_animation).take(12).cloned().collect()).unwrap_or_default();
             if hero.len() < 5 { hero = freshest().await; }
             self.top10.set(hot.map(|h| h.series.into_iter().take(10).collect()).unwrap_or_default());
             // Key art + story for each; the hero waits for them up to 2.5 s so the art doesn't swap in late.
@@ -99,7 +99,7 @@ pub fn Home() -> impl IntoView {
     Effect::new(move |_| {
         let i = settled.get();
         let Some(f) = data.hero.with(|h| h.get(i).cloned()) else { return };
-        let url = data.arts.with(|a| a.get(&f.slug).cloned()).unwrap_or_else(|| f.thumb());
+        let url = data.arts.with(|a| a.get(&f.slug).cloned()).unwrap_or_else(|| f.thumb.clone());
         spawn_local(async move { if let Some(c) = glue::tint_of(&url).await { tint.set(c) } });
     });
     let failed = move || data.ready.get() && data.hero.with(|h| h.is_empty()) && data.rails.iter().all(|r| r.with(|v| v.as_ref().is_some_and(|v| v.is_empty())));
@@ -145,7 +145,7 @@ pub fn Home() -> impl IntoView {
 fn HomeHeader(scrolled: Signal<bool>) -> impl IntoView {
     let n = nav();
     let pill = move |label: &'static str, slug: &'static str| view! {
-        <div class="pill glass press dup" on:click=move |_| n.list(label, Source::Type(slug.into()))>{label}</div>
+        <div class="pill glass press dup" on:click=move |_| n.list(label, Source::Type { slug: slug.into() })>{label}</div>
     };
     view! {
         <div class="home-head" class:scrolled=move || scrolled.get()>
@@ -211,13 +211,13 @@ fn Hero(data: HomeData, settled: RwSignal<usize>, scroll_y: RwSignal<f64>) -> im
                     let s2 = slug.clone();
                     let s3 = slug.clone();
                     let art = Signal::derive(move || data.arts.with(|a| a.get(&s2).cloned()).unwrap_or_default());
-                    let thumb = f.thumb();
+                    let thumb = f.thumb.clone();
                     let src = Signal::derive(move || { let a = art.get(); if a.is_empty() { thumb.clone() } else { a } });
                     let film = f.clone();
                     let detail = move || data.details.with(|m| m.get(&s3).cloned());
                     let stream = {
                         let detail = detail.clone();
-                        move || detail().and_then(|d| d.servers().first().and_then(|s| s.server_data.iter().find_map(|e| e.stream().map(String::from))))
+                        move || detail().and_then(|d| d.episodes.iter().find(|s| s.server_data.iter().any(|e| e.stream.is_some())).and_then(|s| s.server_data.iter().find_map(|e| e.stream.as_deref().map(String::from))))
                     };
                     let (ts, lh, lines) = title_size(&f.name);
                     let open = f.clone();
@@ -236,7 +236,7 @@ fn Hero(data: HomeData, settled: RwSignal<usize>, scroll_y: RwSignal<f64>) -> im
                                 {move || {
                                     let d = detail();
                                     let film = d.as_ref().map(|d| d.film.clone()).unwrap_or_else(|| f.clone());
-                                    let facts = film.kind_label().map(String::from).into_iter()
+                                    let facts = film.kind_label.clone().map(String::from).into_iter()
                                         .chain(film.category.iter().take(2).filter_map(|c| c.name.clone()))
                                         .chain(film.year.map(|y| y.to_string())).collect::<Vec<_>>().join(" · ");
                                     let lang = film.lang.clone().unwrap_or_default().to_lowercase();
@@ -352,7 +352,7 @@ fn Top10(films: Vec<Film>) -> impl IntoView {
                 view! {
                     <div class="t10i" on:click=move |_| n.open(f.clone())>
                         <span class=rank>{i + 1}</span>
-                        <div class="poster"><Img src=f.poster() />{f.badge().map(|b| view! { <span class="epb">{b}</span> })}</div>
+                        <div class="poster"><Img src=f.poster.clone() />{f.badge.clone().map(|b| view! { <span class="epb">{b}</span> })}</div>
                     </div>
                 }
             }).collect_view()}
@@ -360,7 +360,7 @@ fn Top10(films: Vec<Film>) -> impl IntoView {
     };
     view! {
         <div class="shelf">
-            <RailHeader title="Top 10 phim bộ tuần này" more=Some(("Phim bộ".into(), Source::Type("phim-bo".into()))) />
+            <RailHeader title="Top 10 phim bộ tuần này" more=Some(("Phim bộ".into(), Source::Type { slug: "phim-bo".into() })) />
             {ranked}
             <div class="deck"
                 on:pointermove=move |e| if let Some((x0, _)) = start.get_value() { drag.set(e.client_x() as f64 - x0) }
@@ -383,11 +383,11 @@ fn Top10(films: Vec<Film>) -> impl IntoView {
                         <div class="card" class:drag=move || drag.get() != 0.0 && k() == 0 style=style
                             on:pointerdown=move |e| start.set_value(Some((e.client_x() as f64, i)))
                             on:dragstart=|e| e.prevent_default()>
-                            <img src=f.poster() alt="" loading="lazy" />
+                            <img src=f.poster.clone() alt="" loading="lazy" />
                             <div class="g"></div>
                             <div class="dim" style:opacity=move || (k().min(4) as f64 * 0.13).min(0.5).to_string()></div>
                             <div class=rank>{i + 1}</div>
-                            {f.badge().map(|b| view! { <span class="epb">{b}</span> })}
+                            {f.badge.clone().map(|b| view! { <span class="epb">{b}</span> })}
                         </div>
                     }
                 }).collect_view()}
