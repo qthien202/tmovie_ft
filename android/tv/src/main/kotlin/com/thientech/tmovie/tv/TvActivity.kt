@@ -79,8 +79,8 @@ import com.thientech.tmovie.core.data.Library
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.TMovieTheme
 import com.thientech.tmovie.core.designsystem.Wordmark
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.Source
 import com.thientech.tmovie.core.ui.AccessGate
 import com.thientech.tmovie.core.ui.UpdatePrompt
 
@@ -117,7 +117,7 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 
 /** What can be stacked over the tabs. */
 sealed interface Page {
-    data class Film(val film: FilmItem) : Page
+    data class Movie(val film: Film) : Page
     data class Catalog(val title: String, val source: Source) : Page
 }
 
@@ -146,7 +146,7 @@ fun TvApp(onExit: () -> Unit, link: String? = null, onLinkOpened: () -> Unit = {
         openers += memory.last
         pages += page
     }
-    fun open(film: FilmItem) = push(Page.Film(film))
+    fun open(film: Film) = push(Page.Movie(film))
     fun openList(title: String, source: Source) = push(Page.Catalog(title, source))
 
     // Back: close the top page → step out to the nav → leave a tab for Home → exit.
@@ -168,7 +168,7 @@ fun TvApp(onExit: () -> Unit, link: String? = null, onLinkOpened: () -> Unit = {
     LaunchedEffect(link) {
         val slug = link ?: return@LaunchedEffect
         pages.clear(); openers.clear()
-        open(Library.record(slug)?.film ?: FilmItem(name = "", slug = slug))
+        open(Library.record(slug)?.film ?: Film(name = "", slug = slug))
         onLinkOpened()
     }
     LaunchedEffect(restore) {
@@ -222,7 +222,7 @@ fun TvApp(onExit: () -> Unit, link: String? = null, onLinkOpened: () -> Unit = {
                         .focusGroup(),
                 ) {
                     when (page) {
-                        is Page.Film -> DetailPage(page.film, top = i == pages.lastIndex, onOpen = ::open)
+                        is Page.Movie -> DetailPage(page.film, top = i == pages.lastIndex, onOpen = ::open)
                         is Page.Catalog -> Box(Modifier.fillMaxSize().background(TMovieColors.Canvas)) { CatalogPage(page.title, page.source, ::open) }
                     }
                 }

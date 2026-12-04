@@ -3,7 +3,7 @@ package com.thientech.tmovie.core.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.rust.Core
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,9 +87,9 @@ object AccessGate {
     private suspend fun post(vararg fields: Pair<String, String>): JsonObject = withContext(Dispatchers.IO) {
         val body = JsonObject(fields.associate { (k, v) -> k to JsonPrimitive(v) }).toString()
         val request = Request.Builder().url(URL).post(body.toRequestBody("application/json".toMediaType())).build()
-        PhimApi.defaultClient.newCall(request).execute().use { res ->
+        Core.http.newCall(request).execute().use { res ->
             check(res.isSuccessful) { "HTTP ${res.code}" }
-            PhimApi.json.parseToJsonElement(res.body!!.string()).jsonObject
+            lenientJson.parseToJsonElement(res.body!!.string()).jsonObject
         }
     }
 

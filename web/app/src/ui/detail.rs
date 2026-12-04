@@ -57,8 +57,8 @@ pub fn DetailPage(film: Film) -> impl IntoView {
         let Some(det) = d.get_untracked() else { return };
         if !n.start(det, true) { n.toast("Phim này chưa có link phát") }
     };
-    let thumb0 = film.thumb.clone();
-    let art = Signal::derive(move || d.with(|d| d.as_ref().map(|d| d.film.thumb.clone())).filter(|s| !s.is_empty()).unwrap_or_else(|| thumb0.clone()));
+    let thumb0 = film.thumb.clone().unwrap_or_default();
+    let art = Signal::derive(move || d.with(|d| d.as_ref().map(|d| d.film.thumb.clone().unwrap_or_default())).filter(|s| !s.is_empty()).unwrap_or_else(|| thumb0.clone()));
 
     view! {
         <div class="scroll" on:scroll=move |e| scroll_y.set(scroll_top(&e))>
@@ -154,7 +154,7 @@ fn Episodes(d: Detail, stills: Vec<String>) -> impl IntoView {
     let range = RwSignal::new(rec.as_ref().filter(|w| w.server as usize == server.get_untracked()).map(|w| w.episode as usize / 50).unwrap_or(0));
     let det = StoredValue::new(d);
     let eps = move || det.with_value(|d| d.episodes.get(server.get()).map(|s| s.server_data.clone()).unwrap_or_default());
-    let thumb = det.with_value(|d| d.film.thumb.clone());
+    let thumb = det.with_value(|d| d.film.thumb.clone().unwrap_or_default());
     let server_menu = move |e: web_sys::MouseEvent| {
         let items = det.with_value(|d| d.episodes.iter().enumerate().map(|(i, s)| {
             MenuItem::new(s.server_name.clone().unwrap_or_else(|| format!("Server {}", i + 1)), server.get_untracked() == i, move || { server.set(i); range.set(0); })

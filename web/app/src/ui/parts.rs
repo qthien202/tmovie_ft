@@ -76,7 +76,7 @@ pub fn spinner(size: u32) -> impl IntoView {
 pub fn PosterCard(film: Film, #[prop(optional)] cell: bool) -> impl IntoView {
     let n = nav();
     let badge = film.badge.clone();
-    let src = film.poster.clone();
+    let src = film.poster.clone().unwrap_or_default();
     let name = film.name.clone();
     let facts = film.year.map(|y| y.to_string()).into_iter()
         .chain(film.quality.clone().filter(|q| !q.is_empty()))
@@ -150,7 +150,7 @@ pub fn poster_shelf(title: String, more: Option<(String, Source)>, films: Option
 pub fn ContinueCard(w: store::Watch) -> impl IntoView {
     let n = nav();
     let busy = RwSignal::new(false);
-    let img = store::frame(&w.film.slug).unwrap_or_else(|| w.film.thumb.clone());
+    let img = store::frame(&w.film.slug).unwrap_or_else(|| w.film.thumb.clone().unwrap_or_default());
     let ep = api::ep_label(&w.episode_name);
     let pct = tmovie_core::library::watch_progress(&w, w.episode_slug.clone()).max(0.03) * 100.0;
     let left = tmovie_core::library::minutes_left(&w);
@@ -305,7 +305,7 @@ pub fn fan(films: &[Film], w: f64) -> impl IntoView {
         let f = films.get(k)?;
         let (dx, r, dy) = CFG[k];
         let style = format!("width:{w}px;height:{}px;left:calc(50% - {}px);transform:translate({}px,{dy}px) rotate({r}deg)", w * 1.48, w / 2.0, dx * w);
-        Some(view! { <Img src=f.poster.clone() style=style /> })
+        Some(view! { <Img src=f.poster.clone().unwrap_or_default() style=style /> })
     }).collect_view()
 }
 

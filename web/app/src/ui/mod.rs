@@ -203,7 +203,7 @@ fn Onboarding(done: RwSignal<bool>) -> impl IntoView {
                     let all = posters.get();
                     (0..4).map(|c| {
                         let col: Vec<Film> = all.iter().skip(c).step_by(4).cloned().collect();
-                        view! { <div class="colm">{col.into_iter().map(|f| view! { <Img src=f.poster.clone() /> }).collect_view()}</div> }
+                        view! { <div class="colm">{col.into_iter().map(|f| view! { <Img src=f.poster.clone().unwrap_or_default() /> }).collect_view()}</div> }
                     }).collect_view()
                 }}
             </div>

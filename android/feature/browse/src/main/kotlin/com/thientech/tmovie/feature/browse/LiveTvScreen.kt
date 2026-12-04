@@ -1,6 +1,7 @@
 package com.thientech.tmovie.feature.browse
 
-import com.thientech.tmovie.core.network.RustCore
+import com.thientech.tmovie.core.model.Channel
+import com.thientech.tmovie.core.model.parseM3u
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,68 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URL
 
-/** One channel of an extended M3U playlist. */
-data class Channel(
-    val name: String, val logo: String?, val url: String, val userAgent: String?, val referrer: String?, val geoBlocked: Boolean,
-    /** ISO code from iptv-org's `tvg-id` ("VTV1.vn@SD" → "vn"); null for other playlists. */
-    val country: String? = null,
-    /** `group-title`, split on ";" ("Movies;Series"); iptv-org's "Undefined" counts as none. */
-    val categories: List<String> = emptyList(),
-)
-
-/**
- * A downloaded M3U through tmovie-core (rust/core/src/m3u.rs: one pass, no regex; iptv-org's index is ~11k
- * channels), else the Kotlin [parseM3u].
- */
-fun parseM3u(bytes: ByteArray): List<Channel> {
-    val flat = if (RustCore.loaded) runCatching { RustCore.parseM3u(bytes) }.getOrNull() else null
-    flat ?: return parseM3u(String(bytes, Charsets.UTF_8))
-    if (flat.isEmpty()) return emptyList()
-    return String(flat, Charsets.UTF_8).split('\u0002').map { r ->
-        val f = r.split('\u0001')
-        fun opt(i: Int) = f[i].ifEmpty { null }
-        Channel(
-            name = f[0], logo = opt(1), url = f[2], userAgent = opt(3), referrer = opt(4), geoBlocked = f[5] == "1",
-            country = opt(6), categories = if (f[7].isEmpty()) emptyList() else f[7].split(';'),
-        )
-    }
-}
-
-/**
- * Parses an extended M3U: `#EXTINF:-1 tvg-logo="…" http-user-agent="…",Name`, optional
- * `#EXTVLCOPT:http-…` lines, then the URL. Names lose their "(1080p)" / "[Geo-blocked]" tags.
- */
-fun parseM3u(text: String): List<Channel> {
-    fun attr(line: String, key: String) = Regex("""$key="([^"]*)"""").find(line)?.groupValues?.get(1)?.ifBlank { null }
-    val out = ArrayList<Channel>()
-    var info: String? = null
-    var ua: String? = null
-    var ref: String? = null
-    for (raw in text.lineSequence()) {
-        val line = raw.trim()
-        when {
-            line.startsWith("#EXTINF") -> { info = line; ua = attr(line, "http-user-agent"); ref = attr(line, "http-referrer") }
-            line.startsWith("#EXTVLCOPT:http-user-agent=") -> ua = line.substringAfter('=')
-            line.startsWith("#EXTVLCOPT:http-referrer=") -> ref = line.substringAfter('=')
-            line.isEmpty() || line.startsWith("#") -> {}
-            else -> {
-                val i = info ?: continue
-                // The name follows the last attribute (`…",Name`); attributes may hold commas themselves.
-                val q = i.lastIndexOf("\",")
-                val name = if (q >= 0) i.substring(q + 2) else i.substringAfter(',')
-                out += Channel(
-                    name = name.replace(Regex("""\s*[\[(][^\])]*[\])]"""), "").trim().ifEmpty { name },
-                    logo = attr(i, "tvg-logo"), url = line, userAgent = ua, referrer = ref,
-                    geoBlocked = name.contains("[Geo-blocked]"),
-                    country = attr(i, "tvg-id")?.substringBefore('@')?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.length == 2 },
-                    categories = attr(i, "group-title")?.split(';')?.map { it.trim() }?.filter { it.isNotEmpty() && it != "Undefined" }.orEmpty(),
-                )
-                info = null; ua = null; ref = null
-            }
-        }
-    }
-    return out
-}
+// Channel and parseM3u are tmovie-core's (one pass, no regex; iptv-org's index is ~11k channels).
 
 /** iptv-org's whole index (~11k channels; every country and category in one file). */
 const val IPTV_ORG = "https://iptv-org.github.io/iptv/index.m3u"
@@ -149,7 +89,7 @@ private val cache = HashMap<String, List<Channel>>()
 
 /** A playlist's channels, minus DASH (which the player doesn't play); cached for the run. */
 suspend fun loadChannels(url: String = IPTV_ORG): List<Channel> = cache[url] ?: withContext(Dispatchers.IO) {
-    parseM3u(URL(url).readBytes()).filter { !it.url.contains(".mpd") }
+    parseM3u(URL(url).readText()).filter { !it.url.contains(".mpd") }
 }.also { cache[url] = it }
 
 private fun customLists(context: Context) =

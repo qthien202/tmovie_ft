@@ -3,6 +3,7 @@ package com.thientech.tmovie.feature.home
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.thientech.tmovie.core.ui.route
+import com.thientech.tmovie.core.ui.Taxonomy
 import com.thientech.tmovie.core.ui.RailHeader
 import com.thientech.tmovie.core.designsystem.RemoteImage
 import androidx.compose.ui.zIndex
@@ -78,7 +79,7 @@ import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.Wordmark
 import com.thientech.tmovie.core.ui.ContinueCard
 import com.thientech.tmovie.core.ui.CountryShelf
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.rust.Core
 import com.thientech.tmovie.core.ui.GenrePickerPill
 import com.thientech.tmovie.core.ui.ListRoute
 import com.thientech.tmovie.core.ui.PosterCard
@@ -97,7 +98,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel()) {
     val pager = rememberPagerState { vm.hero.size }
     val list = rememberLazyListState()
     val heroFilm = vm.hero.getOrNull(pager.settledPage)
-    val heroArt = heroFilm?.let { vm.heroArt[it.slug] ?: it.thumbImage }
+    val heroArt = heroFilm?.let { vm.heroArt[it.slug] ?: it.thumb }
     var tint by remember { mutableStateOf(TMovieColors.Brand) }
     LaunchedEffect(heroArt) { tint = ColorSampler.tint(context, heroArt) ?: TMovieColors.Brand }
     val wash by animateColorAsState(tint.copy(alpha = 0.35f), tween(800), label = "wash")
@@ -163,7 +164,7 @@ private fun HomeHeader() {
     ) {
         Wordmark(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GenrePickerPill(kind = PhimApi.Taxonomy.Countries)
+            GenrePickerPill(kind = Taxonomy.Countries)
             GenrePickerPill()
             Pill("Phim bộ", { nav.openList(ListRoute.type("Phim bộ", "phim-bo")) })
             Pill("Phim lẻ", { nav.openList(ListRoute.type("Phim lẻ", "phim-le")) })
@@ -234,7 +235,7 @@ private fun Top10Shelf(vm: HomeViewModel) {
                             if (k == 0) nav.openFilm(film.route("top10/${film.slug}")) else top = i
                         },
                 ) {
-                    RemoteImage(film.posterImage, Modifier.fillMaxSize(), film.name)
+                    RemoteImage(film.poster, Modifier.fillMaxSize(), film.name)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
                     Text(
                         "${i + 1}",

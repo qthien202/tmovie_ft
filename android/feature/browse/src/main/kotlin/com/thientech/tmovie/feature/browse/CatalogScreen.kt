@@ -54,12 +54,12 @@ import com.thientech.tmovie.core.designsystem.RemoteImage
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.TMovieType
 import com.thientech.tmovie.core.designsystem.glass
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.model.genreLine
-import com.thientech.tmovie.core.network.Filter
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.Filter
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 import com.thientech.tmovie.core.ui.GenrePickerPill
+import com.thientech.tmovie.core.ui.Taxonomy
 import com.thientech.tmovie.core.ui.ListRoute
 import com.thientech.tmovie.core.ui.bleed
 import com.thientech.tmovie.core.ui.Pager
@@ -89,7 +89,7 @@ fun CatalogScreen(route: ListRoute) {
     val nav = rememberNavigator()
     val scope = rememberCoroutineScope()
     val pager = remember(route) { Pager(route.source) }
-    var shelves by remember(route) { mutableStateOf<List<Pair<String, List<FilmItem>>>>(emptyList()) }
+    var shelves by remember(route) { mutableStateOf<List<Pair<String, List<Film>>>>(emptyList()) }
     var tint by remember { mutableStateOf(TMovieColors.Brand) }
     // Names of the picked genre / country, for their pills.
     val filterNames = remember(route) { mutableStateMapOf<String, String>() }
@@ -103,7 +103,7 @@ fun CatalogScreen(route: ListRoute) {
         if (pager.items.isEmpty()) pager.loadMore()
         shelves = loadShelves(route)
     }
-    LaunchedEffect(featured?.slug) { tint = ColorSampler.tint(context, featured?.thumbImage) ?: TMovieColors.Brand }
+    LaunchedEffect(featured?.slug) { tint = ColorSampler.tint(context, featured?.thumb) ?: TMovieColors.Brand }
 
     LazyVerticalGrid(
         GridCells.Fixed(3),
@@ -125,7 +125,7 @@ fun CatalogScreen(route: ListRoute) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill(route.title, { nav.back() }) { Icon(Icons.Filled.Close, "Đóng", tint = Color.White, modifier = Modifier.size(16.dp)) }
                     // Country, genre and year combine here; the page's own genre/country isn't offered again.
-                    if (route.kind != "country") GenrePickerPill(f.country, PhimApi.Taxonomy.Countries, title = f.country?.let { filterNames[it] }) { c ->
+                    if (route.kind != "country") GenrePickerPill(f.country, Taxonomy.Countries, title = f.country?.let { filterNames[it] }) { c ->
                         c?.let { filterNames[it.slug.orEmpty()] = it.name.orEmpty() }
                         applyFilter(f.copy(country = c?.slug))
                     }
@@ -171,7 +171,7 @@ fun CatalogScreen(route: ListRoute) {
 }
 
 /** Country slices for a type/genre page; genre slices for a country page. Shelves under 4 films are dropped. */
-private suspend fun loadShelves(route: ListRoute): List<Pair<String, List<FilmItem>>> = coroutineScope {
+private suspend fun loadShelves(route: ListRoute): List<Pair<String, List<Film>>> = coroutineScope {
     val slices = if (route.kind == "country") {
         listOf("Hành động" to Filter(category = "hanh-dong"), "Tình cảm" to Filter(category = "tinh-cam"),
             "Cổ trang" to Filter(category = "co-trang"), "Hài hước" to Filter(category = "hai-huoc"), "Kinh dị" to Filter(category = "kinh-di"))
@@ -180,13 +180,13 @@ private suspend fun loadShelves(route: ListRoute): List<Pair<String, List<FilmIt
             "Nhật Bản" to Filter(country = "nhat-ban"), "Thái Lan" to Filter(country = "thai-lan"), "Việt Nam" to Filter(country = "viet-nam"))
     }
     slices.map { (title, filter) ->
-        async { title to runCatching { PhimApi.shared.list(route.source, 1, filter).items }.getOrDefault(emptyList()) }
+        async { title to runCatching { Core.api.list(route.source, 1, filter).items }.getOrDefault(emptyList()) }
     }.awaitAll().filter { it.second.size >= 4 }
 }
 
 /** Big poster card at the top of a category, Netflix style. */
 @Composable
-private fun FeaturedCard(film: FilmItem, tint: Color) {
+private fun FeaturedCard(film: Film, tint: Color) {
     val nav = rememberNavigator()
     val sourceId = "featured/${film.slug}"
     Box(
@@ -199,7 +199,7 @@ private fun FeaturedCard(film: FilmItem, tint: Color) {
             .border(1.dp, Color.White.copy(alpha = 0.15f), HeroShape)
             .clickable { nav.openFilm(film.route(sourceId)) },
     ) {
-        RemoteImage(film.thumbImage, Modifier.fillMaxSize(), film.name)
+        RemoteImage(film.thumb, Modifier.fillMaxSize(), film.name)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.9f))))
         Column(
             Modifier.align(Alignment.BottomCenter).padding(16.dp),
@@ -207,7 +207,7 @@ private fun FeaturedCard(film: FilmItem, tint: Color) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(film.name, style = TMovieType.Title, color = Color.White, textAlign = TextAlign.Center, maxLines = 2)
-            Text(film.genreLine(), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+            Text(film.genreLine, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlayFilmButton(film, capsule = false, modifier = Modifier.weight(1f))
                 SaveButton(film, SaveStyle.Wide, Modifier.weight(1f))

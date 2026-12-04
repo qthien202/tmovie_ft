@@ -31,14 +31,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thientech.tmovie.core.designsystem.TMovieColors
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.Filter
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.Filter
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 
 /** A whole list ("Xem tất cả" on a row). */
 @Composable
-fun CatalogPage(title: String, source: Source, onOpen: (FilmItem) -> Unit) {
+fun CatalogPage(title: String, source: Source, onOpen: (Film) -> Unit) {
     Column(Modifier.fillMaxSize().padding(top = 40.dp)) {
         Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = Tv.Start))
         FilmGrid(source, Filter(), onOpen, focusFirst = true)
@@ -47,8 +47,8 @@ fun CatalogPage(title: String, source: Source, onOpen: (FilmItem) -> Unit) {
 
 /** A 4-across grid of a list that loads the next page as focus nears the end. */
 @Composable
-fun FilmGrid(source: Source, filter: Filter, onOpen: (FilmItem) -> Unit, focusFirst: Boolean = false) {
-    val films = remember { mutableStateListOf<FilmItem>() }
+fun FilmGrid(source: Source, filter: Filter, onOpen: (Film) -> Unit, focusFirst: Boolean = false) {
+    val films = remember { mutableStateListOf<Film>() }
     var page by remember { mutableIntStateOf(0) }
     var hasMore by remember { mutableStateOf(true) }
     var loading by remember { mutableStateOf(false) }
@@ -59,7 +59,7 @@ fun FilmGrid(source: Source, filter: Filter, onOpen: (FilmItem) -> Unit, focusFi
     suspend fun loadMore() {
         if (loading || !hasMore) return
         loading = true
-        runCatching { PhimApi.shared.list(source, page + 1, filter) }
+        runCatching { Core.api.list(source, page + 1, filter) }
             .onSuccess { p -> films += p.items.filter { f -> films.none { it.slug == f.slug } }; page = p.currentPage; hasMore = p.hasMore }
             .onFailure { hasMore = false; failed = films.isEmpty() }
         loading = false

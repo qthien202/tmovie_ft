@@ -26,10 +26,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.glass
-import com.thientech.tmovie.core.model.FilmCategory
-import com.thientech.tmovie.core.network.Filter
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Category
+import com.thientech.tmovie.core.model.Filter
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 import com.thientech.tmovie.core.ui.Pager
 import java.time.Year
 
@@ -38,11 +38,11 @@ import java.time.Year
 fun FilterButton(pager: Pager, source: Source, reload: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     var sub by remember { mutableStateOf<String?>(null) }
-    var genres by remember { mutableStateOf<List<FilmCategory>>(emptyList()) }
-    var countries by remember { mutableStateOf<List<FilmCategory>>(emptyList()) }
+    var genres by remember { mutableStateOf<List<Category>>(emptyList()) }
+    var countries by remember { mutableStateOf<List<Category>>(emptyList()) }
     LaunchedEffect(Unit) {
-        genres = runCatching { PhimApi.shared.taxonomy(PhimApi.Taxonomy.Genres) }.getOrDefault(emptyList())
-        countries = runCatching { PhimApi.shared.taxonomy(PhimApi.Taxonomy.Countries) }.getOrDefault(emptyList())
+        genres = runCatching { Core.api.taxonomy(false) }.getOrDefault(emptyList())
+        countries = runCatching { Core.api.taxonomy(true) }.getOrDefault(emptyList())
     }
     fun apply(f: Filter) { pager.update(filter = f); open = false; sub = null; reload() }
     val f = pager.filter
@@ -54,8 +54,8 @@ fun FilterButton(pager: Pager, source: Source, reload: () -> Unit) {
             when (sub) {
                 null -> {
                     listOf(null to "Mới cập nhật", "year" to "Năm phát hành", "_id" to "Mới thêm").forEach { (key, label) ->
-                        DropdownMenuItem({ Text(label) }, { apply(f.copy(sortField = key)) },
-                            trailingIcon = { if (f.sortField == key) Icon(Icons.Filled.Check, null) })
+                        DropdownMenuItem({ Text(label) }, { apply(f.copy(sort = key)) },
+                            trailingIcon = { if (f.sort == key) Icon(Icons.Filled.Check, null) })
                     }
                     HorizontalDivider()
                     DropdownMenuItem({ Text("Năm" + (f.year?.let { ": $it" } ?: "")) }, { sub = "year" }, trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) })

@@ -68,7 +68,7 @@ pub fn Explore() -> impl IntoView {
                 <HScroll class="stories">
                     {move || hot.get().into_iter().take(12).enumerate().map(|(i, f)| {
                         let label = format!("{}{}", if i < 3 { "🔥 " } else { "" }, short_name(&f.name));
-                        let src = f.poster.clone();
+                        let src = f.poster.clone().unwrap_or_default();
                         view! {
                             <div class="story press" on:click=move |_| n.open(f.clone())>
                                 <div class="ring"><div><Img src=src /></div></div>
@@ -136,7 +136,7 @@ fn FeedCard(film: Film) -> impl IntoView {
     let f = film.clone();
     view! {
         <div class="feed">
-            <div class="press" on:click=move |_| n.open(f.clone())><Img src=film.thumb.clone() class="th" /></div>
+            <div class="press" on:click=move |_| n.open(f.clone())><Img src=film.thumb.clone().unwrap_or_default() class="th" /></div>
             <div class="row2">
                 <div><b>{film.name.clone()}</b><span class="m">{film.meta_line.clone()}</span><span class="g2">{film.genre_line.clone()}</span></div>
                 <SaveButton film=film style=SaveStyle::Column />
@@ -171,7 +171,7 @@ fn Shuffle(hot: RwSignal<Vec<Film>>) -> impl IntoView {
     view! {
         <div class="shuffle glass">
             <div class="reel" class:spin=move || spinning.get()>
-                {move || face().map(|f| view! { <Img src=f.poster.clone() /> })}
+                {move || face().map(|f| view! { <Img src=f.poster.clone().unwrap_or_default() /> })}
             </div>
             <div class="col">
                 <span class="lbl">{move || if pick.with(|p| p.is_some()) { "TMOVIE CHỌN CHO BẠN" } else { "KHÔNG BIẾT XEM GÌ?" }}</span>

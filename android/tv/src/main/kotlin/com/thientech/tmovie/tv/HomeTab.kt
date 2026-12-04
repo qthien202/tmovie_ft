@@ -54,9 +54,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.thientech.tmovie.core.data.Library
 import com.thientech.tmovie.core.designsystem.TMovieColors
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 import com.thientech.tmovie.core.player.Player
 import com.thientech.tmovie.feature.home.HomeViewModel
 import com.thientech.tmovie.feature.home.homeRails
@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
  * then rows on the plain canvas. The focused row always sits at the top of the screen.
  */
 @Composable
-fun HomeTab(onOpen: (FilmItem) -> Unit, onList: (String, Source) -> Unit) {
+fun HomeTab(onOpen: (Film) -> Unit, onList: (String, Source) -> Unit) {
     val vm: HomeViewModel = viewModel()
     val history by Library.history.collectAsStateWithLifecycle()
     val saved by Library.saved.collectAsStateWithLifecycle()
@@ -138,12 +138,12 @@ fun HomeTab(onOpen: (FilmItem) -> Unit, onList: (String, Source) -> Unit) {
  */
 @Composable
 private fun Billboard(
-    films: List<FilmItem>,
+    films: List<Film>,
     art: Map<String, String>,
     height: Dp,
     play: FocusRequester,
     active: Boolean,
-    onOpen: (FilmItem) -> Unit,
+    onOpen: (Film) -> Unit,
     onFocused: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -155,7 +155,7 @@ private fun Billboard(
     // Synopses come from the detail endpoint; one request per title, kept while Home lives.
     val synopsis = remember { mutableStateMapOf<String, String>() }
     LaunchedEffect(film.slug) {
-        if (film.slug !in synopsis) runCatching { PhimApi.shared.detail(film.slug) }.getOrNull()?.content?.let {
+        if (film.slug !in synopsis) runCatching { Core.api.detail(film.slug) }.getOrNull()?.content?.let {
             synopsis[film.slug] = it.replace(Regex("<[^>]*>"), "").replace("&nbsp;", " ").trim()
         }
     }
@@ -168,7 +168,7 @@ private fun Billboard(
 
     Box(Modifier.fillMaxWidth().height(height).onFocusChanged { if (it.hasFocus) onFocused() }) {
         Crossfade(film.slug, animationSpec = tween(600), label = "billboard") { slug ->
-            Backdrop(art[slug] ?: films.firstOrNull { it.slug == slug }?.thumbImage)
+            Backdrop(art[slug] ?: films.firstOrNull { it.slug == slug }?.thumb)
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = Tv.Start, bottom = 48.dp).width(560.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -180,10 +180,10 @@ private fun Billboard(
             Text(film.name, style = Tv.Title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 film.rating?.let { Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-                Text(film.metaLine(), color = Color.White.copy(alpha = 0.9f), fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(film.metaLine, color = Color.White.copy(alpha = 0.9f), fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 film.quality?.takeIf { it.isNotBlank() }?.let { Badge(it) }
             }
-            Text(film.genreLine(), color = TMovieColors.Secondary, fontSize = 16.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+            Text(film.genreLine, color = TMovieColors.Secondary, fontSize = 16.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
             Text(synopsis[film.slug] ?: " ", color = Color.White.copy(alpha = 0.85f), fontSize = 17.sp, lineHeight = 25.sp, maxLines = 3,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp).height(75.dp))
             Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -191,7 +191,7 @@ private fun Billboard(
                     if (!starting) scope.launch {
                         // Straight into playback, resuming where it was left.
                         starting = true
-                        runCatching { PhimApi.shared.detail(film.slug) }.getOrNull()?.let { Player.start(context, it) }
+                        runCatching { Core.api.detail(film.slug) }.getOrNull()?.let { Player.start(context, it) }
                         starting = false
                     }
                 }, focusRequester = play) { fg ->

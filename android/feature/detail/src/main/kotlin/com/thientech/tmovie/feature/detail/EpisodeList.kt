@@ -33,26 +33,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.thientech.tmovie.core.data.WatchRecord
+import com.thientech.tmovie.core.model.WatchRecord
+import com.thientech.tmovie.core.data.lastProgress
+import com.thientech.tmovie.core.data.progress
 import com.thientech.tmovie.core.designsystem.ProgressStrip
 import com.thientech.tmovie.core.designsystem.RemoteImage
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.glass
-import com.thientech.tmovie.core.model.FilmDetail
-import com.thientech.tmovie.core.model.FilmImage
+import com.thientech.tmovie.core.model.Detail
+import com.thientech.tmovie.core.model.tmdbImage
 
 private const val CHUNK = 50
 
 /** Netflix-style episode rows: still, number, progress. Long series are split into ranges of 50. */
 @Composable
-fun EpisodeList(detail: FilmDetail, record: WatchRecord?, stills: List<FilmImage>, play: (server: Int, index: Int) -> Unit) {
+fun EpisodeList(detail: Detail, record: WatchRecord?, stills: List<String>, play: (server: Int, index: Int) -> Unit) {
     val servers = detail.episodes.orEmpty()
     // Open on the episode last watched.
-    var server by remember(detail.slug) { mutableIntStateOf(record?.serverIndex?.takeIf { it in servers.indices } ?: 0) }
+    var server by remember(detail.film.slug) { mutableIntStateOf(record?.server?.toInt()?.takeIf { it in servers.indices } ?: 0) }
     val list = servers.getOrNull(server)?.serverData.orEmpty()
     val ranges = (list.indices step CHUNK).map { it until minOf(it + CHUNK, list.size) }
-    var range by remember(detail.slug, server) {
-        mutableIntStateOf(if (record != null && record.serverIndex == server) (record.episodeIndex / CHUNK).coerceIn(0, maxOf(0, ranges.size - 1)) else 0)
+    var range by remember(detail.film.slug, server) {
+        mutableIntStateOf(if (record != null && record.server.toInt() == server) (record.episode.toInt() / CHUNK).coerceIn(0, maxOf(0, ranges.size - 1)) else 0)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -68,18 +70,18 @@ fun EpisodeList(detail: FilmDetail, record: WatchRecord?, stills: List<FilmImage
         ranges.getOrNull(range)?.forEach { i ->
             val ep = list[i]
             val progress = record?.progress(ep.slug.orEmpty()) ?: 0f
-            val isLast = record != null && record.serverIndex == server && record.episodeIndex == i
+            val isLast = record != null && record.server.toInt() == server && record.episode.toInt() == i
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = ep.streamUrl != null) { play(server, i) }
-                    .alpha(if (ep.streamUrl == null) 0.4f else 1f)
+                    .clickable(enabled = ep.stream != null) { play(server, i) }
+                    .alpha(if (ep.stream == null) 0.4f else 1f)
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-                    RemoteImage(stills.getOrNull(i % maxOf(1, stills.size))?.url("w300") ?: detail.toItem().thumbImage, Modifier.matchParentSize())
+                    RemoteImage(stills.getOrNull(i % maxOf(1, stills.size))?.let { tmdbImage(it, "w300") } ?: detail.film.thumb, Modifier.matchParentSize())
                     Box(Modifier.size(32.dp).clip(CircleShape).glass(CircleShape), contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }

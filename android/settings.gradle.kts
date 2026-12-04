@@ -19,8 +19,7 @@ rootProject.name = "TMovie"
 // Same layering as the iOS TMovieKit package: pure-Kotlin core, Android core, one module per
 // feature. Features never depend on each other; :app wires navigation between them.
 include(
-    ":core:model",
-    ":core:network",
+    ":core:rust",
     ":core:data",
     ":core:designsystem",
     ":core:player",

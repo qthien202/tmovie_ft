@@ -55,7 +55,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.thientech.tmovie.core.data.WatchRecord
+import com.thientech.tmovie.core.model.WatchRecord
+import com.thientech.tmovie.core.data.lastProgress
+import com.thientech.tmovie.core.data.progress
 import com.thientech.tmovie.core.designsystem.CardShape
 import com.thientech.tmovie.core.designsystem.ProgressStrip
 import com.thientech.tmovie.core.designsystem.RemoteImage
@@ -65,14 +67,14 @@ import com.thientech.tmovie.core.designsystem.cinematic
 import com.thientech.tmovie.core.designsystem.glass
 import com.thientech.tmovie.core.designsystem.pressScale
 import com.thientech.tmovie.core.designsystem.rememberInteraction
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.rust.Core
 import com.thientech.tmovie.core.player.Player
 import kotlinx.coroutines.launch
 
 /** Portrait poster that opens the film with a shared-element transition. */
 @Composable
-fun PosterCard(film: FilmItem, sourceId: String, modifier: Modifier = Modifier, width: Dp? = 112.dp) {
+fun PosterCard(film: Film, sourceId: String, modifier: Modifier = Modifier, width: Dp? = 112.dp) {
     val nav = rememberNavigator()
     val interaction = rememberInteraction()
     Box(
@@ -83,7 +85,7 @@ fun PosterCard(film: FilmItem, sourceId: String, modifier: Modifier = Modifier, 
             .clip(CardShape)
             .clickable(interaction, indication = null) { nav.openFilm(film.route(sourceId)) },
     ) {
-        RemoteImage(film.posterImage, Modifier.matchParentSize(), film.name)
+        RemoteImage(film.poster, Modifier.matchParentSize(), film.name)
         film.episodeCurrent?.takeIf { it.isNotBlank() && !it.equals("full", true) }?.let {
             Text(
                 it.replace("Hoàn Tất", "Trọn bộ"),
@@ -148,8 +150,8 @@ fun ContinueCard(record: WatchRecord, modifier: Modifier = Modifier) {
         }
     }
     val episode = record.episodeName.let { if (it.isNotEmpty() && it.all(Char::isDigit)) "Tập ${it.toInt()}" else it }
-    val left = record.durations[record.lastEpisodeSlug]?.takeIf { it > 0 }?.let { d ->
-        maxOf(1, ((d - (record.positions[record.lastEpisodeSlug] ?: 0.0)) / 60).toInt())
+    val left = record.durations[record.episodeSlug]?.takeIf { it > 0 }?.let { d ->
+        maxOf(1, ((d - (record.positions[record.episodeSlug] ?: 0.0)) / 60).toInt())
     }
     val shape = RoundedCornerShape(20.dp)
     Column(
@@ -159,7 +161,7 @@ fun ContinueCard(record: WatchRecord, modifier: Modifier = Modifier) {
             .clickable(interaction, indication = null) {
                 scope.launch {
                     loading = true
-                    runCatching { PhimApi.shared.detail(record.film.slug) }.getOrNull()?.let { Player.start(context, it) }
+                    runCatching { Core.api.detail(record.film.slug) }.getOrNull()?.let { Player.start(context, it) }
                     loading = false
                 }
             },
@@ -167,7 +169,7 @@ fun ContinueCard(record: WatchRecord, modifier: Modifier = Modifier) {
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).border(1.dp, Color.White.copy(alpha = 0.12f), shape), contentAlignment = Alignment.Center) {
             frame?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
-                ?: RemoteImage(record.film.thumbImage, Modifier.matchParentSize())
+                ?: RemoteImage(record.film.thumb, Modifier.matchParentSize())
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
             Box(Modifier.size(52.dp).clip(CircleShape).glass(CircleShape), contentAlignment = Alignment.Center) {
                 if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)

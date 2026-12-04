@@ -52,8 +52,10 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.thientech.tmovie.core.data.Library
 import com.thientech.tmovie.core.designsystem.TMovieTheme
-import com.thientech.tmovie.core.model.FilmDetail
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.model.Detail
+import com.thientech.tmovie.core.model.EpisodeRef
+import com.thientech.tmovie.core.model.detailFromJson
+import com.thientech.tmovie.core.model.nextEpisode
 import kotlinx.coroutines.delay
 
 private enum class Panel { None, Settings, Episodes }
@@ -96,7 +98,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val liveUrl = intent.getStringExtra(EXTRA_LIVE_URL)
-        val detail = intent.getStringExtra(EXTRA_DETAIL)?.let { PhimApi.json.decodeFromString(FilmDetail.serializer(), it) }
+        val detail = intent.getStringExtra(EXTRA_DETAIL)?.let(::detailFromJson)
         if (detail == null && liveUrl == null) return finish()
         val startServer = intent.getIntExtra(EXTRA_SERVER, 0)
         val startIndex = intent.getIntExtra(EXTRA_INDEX, 0)
@@ -130,14 +132,14 @@ class PlayerActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun PlayerScreen(detail: FilmDetail, startServer: Int, startIndex: Int) {
-        val servers = detail.episodes.orEmpty().map { it.serverData.orEmpty() }
-        val serverNames = detail.episodes.orEmpty().mapIndexed { i, e -> e.serverName ?: "Server ${i + 1}" }
+    private fun PlayerScreen(detail: Detail, startServer: Int, startIndex: Int) {
+        val servers = detail.episodes.map { it.serverData }
+        val serverNames = detail.episodes.mapIndexed { i, e -> e.serverName ?: "Server ${i + 1}" }
         var server by remember { mutableIntStateOf(startServer) }
         var index by remember { mutableIntStateOf(startIndex) }
         val episodes = servers.getOrNull(server).orEmpty()
         val episode = episodes.getOrNull(index)
-        val nextIndex = (index + 1 until episodes.size).firstOrNull { episodes[it].streamUrl != null }
+        val nextIndex = nextEpisode(detail, EpisodeRef(server.toUInt(), index.toUInt()))?.index?.toInt()
 
         val playback = rememberPlaybackState(exo)
         val gestures = remember { PlayerGestures(this, playback) }
@@ -153,13 +155,13 @@ class PlayerActivity : ComponentActivity() {
         fun save() {
             val ep = episode ?: return
             Library.save(
-                film = detail.toItem(), server = server, episode = index, episodeName = ep.name.orEmpty(),
+                film = detail.film, server = server, episode = index, episodeName = ep.name.orEmpty(),
                 episodeSlug = ep.slug.orEmpty(), position = exo.currentPosition / 1000.0,
                 duration = exo.duration.takeIf { it > 0 }?.div(1000.0) ?: 0.0,
             )
         }
         saveNow = ::save
-        frameSlug = detail.slug
+        frameSlug = detail.film.slug
 
         fun switchTo(s: Int, i: Int) {
             save()
@@ -172,13 +174,13 @@ class PlayerActivity : ComponentActivity() {
         // Load the episode, resuming unless it was basically finished.
         LaunchedEffect(server, index) {
             val ep = episode ?: return@LaunchedEffect
-            val url = ep.streamUrl ?: return@LaunchedEffect
+            val url = ep.stream ?: return@LaunchedEffect
             exo.setMediaItem(
                 MediaItem.Builder().setUri(url).setMediaMetadata(
-                    MediaMetadata.Builder().setTitle(detail.name).setSubtitle(ep.name).setArtworkUri(detail.toItem().thumbImage?.let(android.net.Uri::parse)).build(),
+                    MediaMetadata.Builder().setTitle(detail.film.name).setSubtitle(ep.name).setArtworkUri(detail.film.thumb?.let(android.net.Uri::parse)).build(),
                 ).build(),
             )
-            val record = Library.record(detail.slug)
+            val record = Library.record(detail.film.slug)
             // Synced Flutter positions are keyed by episode name.
             val resume = record?.positions?.get(ep.slug.orEmpty()) ?: record?.positions?.get(ep.name.orEmpty()) ?: 0.0
             val total = record?.durations?.get(ep.slug.orEmpty()) ?: 0.0
@@ -276,10 +278,10 @@ class PlayerActivity : ComponentActivity() {
                 PlayerControls(
                     playback = playback,
                     gestures = gestures,
-                    title = detail.name,
+                    title = detail.film.name,
                     episodeName = episode?.name.orEmpty(),
                     nextEpisodeName = nextIndex?.let { episodes[it].name ?: "Tập ${it + 1}" },
-                    nextThumb = detail.toItem().thumbImage,
+                    nextThumb = detail.film.thumb,
                     visible = controlsVisible,
                     locked = locked,
                     hasEpisodes = episodes.size > 1 || servers.size > 1,
@@ -294,7 +296,7 @@ class PlayerActivity : ComponentActivity() {
                     onNext = { if (sleepMinutes != -1) nextIndex?.let { switchTo(server, it) } },
                     onDetail = if (intent.getBooleanExtra(EXTRA_FROM_DETAIL, false)) null else ({
                         // The app's own deep link; MainActivity (singleTask) opens the detail page.
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("tmovie://phim/${detail.slug}")).setPackage(packageName))
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("tmovie://phim/${detail.film.slug}")).setPackage(packageName))
                         finish()
                     }),
                 )

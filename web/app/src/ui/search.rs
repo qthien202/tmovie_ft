@@ -61,7 +61,7 @@ pub fn Search() -> impl IntoView {
                     </HScroll>
                     <div class="section-title" style="padding:28px 16px 12px">"Tìm kiếm hàng đầu"</div>
                     {move || top.get().into_iter().map(|f| {
-                        let src = f.thumb.clone();
+                        let src = f.thumb.clone().unwrap_or_default();
                         let name = f.name.clone();
                         view! {
                             <div class="tops press" on:click=move |_| n.open(f.clone())>

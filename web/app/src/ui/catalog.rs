@@ -65,7 +65,7 @@ pub fn Catalog(title: String, source: Source) -> impl IntoView {
     let featured = move || (!filtering()).then(|| pager.items.with(|v| v.first().cloned())).flatten();
     let tint = RwSignal::new("61,139,255".to_string());
     Effect::new(move |_| if let Some(f) = featured() {
-        let url = f.thumb.clone();
+        let url = f.thumb.clone().unwrap_or_default();
         spawn_local(async move { if let Some(c) = glue::tint_of(&url).await { tint.set(c) } });
     });
 
@@ -142,7 +142,7 @@ pub fn Catalog(title: String, source: Source) -> impl IntoView {
                 let open = f.clone();
                 view! {
                     <div class="featured" on:click=move |_| n.open(open.clone())>
-                        <Img src=f.thumb.clone() />
+                        <Img src=f.thumb.clone().unwrap_or_default() />
                         <div class="g"></div>
                         <div class="in">
                             <div class="title28">{f.name.clone()}</div>

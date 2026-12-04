@@ -4,10 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.Filter
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.Filter
+import com.thientech.tmovie.core.model.Api
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -16,10 +17,10 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 class Pager(
     source: Source,
-    private val api: PhimApi = PhimApi.shared,
-    private val include: (FilmItem) -> Boolean = { true },
+    private val api: Api = Core.api,
+    private val include: (Film) -> Boolean = { true },
 ) {
-    val items = mutableStateListOf<FilmItem>()
+    val items = mutableStateListOf<Film>()
     var loading by mutableStateOf(false)
         private set
     var failed by mutableStateOf(false)

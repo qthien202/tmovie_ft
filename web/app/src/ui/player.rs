@@ -298,7 +298,7 @@ pub fn Player(p: Play) -> impl IntoView {
     };
     let play_icon = move || if playing.get() { ic::PAUSE } else if ended.get() { ic::ROT_L } else { ic::PLAY };
     // phimimg.com sends no CORS headers and the <video> is crossorigin (for the frame grab), so its poster goes through /img.
-    let poster = Some(film.thumb.clone()).filter(|t| !t.is_empty())
+    let poster = Some(film.thumb.clone().unwrap_or_default()).filter(|t| !t.is_empty())
         .map(|t| if t.contains("://phimimg.com/") { format!("/img?u={}", api::enc(&t)) } else { t }).unwrap_or_default();
     let title = film.name.clone();
 
@@ -481,7 +481,7 @@ pub fn Player(p: Play) -> impl IntoView {
                 let name = ep(server.get_untracked(), i).and_then(|e| e.name).map(|x| api::ep_label(&x)).unwrap_or_default();
                 view! {
                     <div class="nextc glass" class:up=move || controls.get()>
-                        <div class="th"><Img src=film_s.with_value(|f| f.thumb.clone()) /><b>{move || (dur.get() - pos.get()).ceil().max(0.0).to_string()}</b></div>
+                        <div class="th"><Img src=film_s.with_value(|f| f.thumb.clone().unwrap_or_default()) /><b>{move || (dur.get() - pos.get()).ceil().max(0.0).to_string()}</b></div>
                         <div class="c">
                             <small>"TẬP TIẾP THEO"</small>
                             <span class="n">{name}</span>

@@ -20,7 +20,7 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.thientech.tmovie.core.data.AccessGate
 import com.thientech.tmovie.core.data.Library
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.rust.Core
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,7 +56,7 @@ object Push {
             combine(AccessGate.unlocked, Library.history) { open, history ->
                 if (!open) emptySet()
                 else history.asSequence()
-                    .filter { it.film.type != "single" }  // a film has no next episode
+                    .filter { it.film.kind != "single" }  // a film has no next episode
                     .sortedByDescending { it.updatedAt }
                     .map { "ep_${it.film.slug}" }
                     .filter(topicName::matches)
@@ -114,7 +114,7 @@ object Push {
 
     /** The film's still, scaled to about 1000 px wide; null if it can't be had within the call timeout. */
     private fun download(url: String): Bitmap? = runCatching {
-        val bytes = PhimApi.defaultClient.newCall(Request.Builder().url(url).build()).execute().use { it.body!!.bytes() }
+        val bytes = Core.http.newCall(Request.Builder().url(url).build()).execute().use { it.body!!.bytes() }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1

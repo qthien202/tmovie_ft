@@ -1,11 +1,12 @@
 # TMovie's Rust, one workspace: the shared core and what each app builds from it.
-#   rust/core     HLS ad filter, M3U channel lists: the one copy every app uses
-#   rust/android  JNI layer → libtmovie_core.so in the Android phone and TV apps (android/core/player)
-#   rust/wasm     WebAssembly for the web's Cloudflare functions (web/functions)
+#   private/rust/core     the one core every app uses (models, PhimAPI, policy, history rules, HLS, M3U);
+#                         Android and iOS through UniFFI (android/core/rust, ios), the web as a crate
+#   private/rust/bindgen  writes the Kotlin and Swift for it
+#   rust/wasm             the core as WebAssembly for the web's Cloudflare functions (web/functions)
 #   web/app       the web app (Leptos), built with trunk
 [workspace]
 resolver = "2"
-members = ["private/rust/core", "private/rust/bindgen", "rust/android", "rust/wasm", "web/app"]
+members = ["private/rust/core", "private/rust/bindgen", "rust/wasm", "web/app"]
 
 # Web builds (the app and the functions' wasm): small downloads.
 [profile.release]
@@ -19,4 +20,5 @@ panic = "abort"
 inherits = "release"
 opt-level = 3
 panic = "unwind"
-strip = true
+# UniFFI reads its metadata from the symbols: drop only the debug info.
+strip = "debuginfo"

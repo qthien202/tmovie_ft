@@ -63,19 +63,21 @@ tmovie_ft/
 │   ├── TMovieKit/Tests/        # Decoding + URL tests against recorded PhimAPI JSON
 │   └── Tools/make_icon.swift   # Generates the app icon
 ├── tools/hot/crawl_hot.py      # Hot-list crawler (Netflix Top 10 Vietnam → PhimAPI)
-├── android/                    # Native Android app (Kotlin + Jetpack Compose)
+├── android/                    # Native Android phone and TV apps (Kotlin + Jetpack Compose)
+├── web/                        # Web app (Rust, Leptos) on Cloudflare Pages
+├── Cargo.toml                  # Rust workspace: the shared core (private/rust/core), its bindings, the web
 ├── private/                    # 🔒 Private submodule (qthien202/tmovie-core), see below
 ├── .github/workflows/          # Android CI, hot-list cron, release builds
-└── apps/, packages/            # Legacy Flutter apps (mobile, Android TV)
+└── (Flutter apps: archived on the `flutter` branch)
 ```
 
 Features depend only on the foundation and shared UI modules (`FilmUI`, `PlayerFeature`) and never import each other. They push `FilmRoute` / `ListRoute` values, and the app target maps those to screens.
 
 ### 🔒 Private core
 
-The API clients, stream and ad-filter code, account sync, content policy, the hot-list crawler and the Flutter core package live in a **private** repository. It is mounted at `private/` as a git submodule, and the original paths (for example `ios/TMovieKit/Sources/Networking`, `android/core/network`, `packages/core`) are symlinks into it. Builds therefore need access to that repository:
+The shared Rust core (`private/rust/core`: models, PhimAPI client, content policy, hot list, watch-history rules, HLS ad filter, M3U), account sync and the hot-list crawler live in a **private** repository. Every app uses that one core: the web as a Rust crate, Android (phone and TV) and iOS through bindings UniFFI writes at build time (`android/core/rust`). It is mounted at `private/` as a git submodule, and some original paths are symlinks into it. Builds therefore need access to that repository:
 
-- **CI** checks out the submodule with a read-only deploy key (`CORE_DEPLOY_KEY`) and always builds against its latest `main`.
+- **CI** checks out the submodule with a read-only deploy key (`CORE_DEPLOY_KEY`) and builds against the latest commit of the branch named in `.gitmodules` (`main`).
 - **Locally** you need `git clone --recurse-submodules` with an account that has access. Without it the symlinks dangle and the apps won't build.
 
 ---

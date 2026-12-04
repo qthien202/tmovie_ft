@@ -39,10 +39,8 @@ import com.thientech.tmovie.core.designsystem.RemoteImage
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.TMovieType
 import com.thientech.tmovie.core.designsystem.glass
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.model.genreLine
-import com.thientech.tmovie.core.model.metaLine
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.Source
 import com.thientech.tmovie.core.ui.Pager
 import com.thientech.tmovie.core.ui.SaveButton
 import com.thientech.tmovie.core.ui.rememberNavigator
@@ -101,12 +99,12 @@ fun NewHotScreen() {
 
 /** Big landscape card for the feed. */
 @Composable
-internal fun FeedCard(film: FilmItem) {
+internal fun FeedCard(film: Film) {
     val nav = rememberNavigator()
     val sourceId = "feed/${film.slug}"
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         RemoteImage(
-            film.thumbImage,
+            film.thumb,
             Modifier.fillMaxWidth().aspectRatio(16f / 9f).sharedFilm(sourceId).clip(RoundedCornerShape(10.dp))
                 .clickable { nav.openFilm(film.route(sourceId)) },
             film.name,
@@ -114,8 +112,8 @@ internal fun FeedCard(film: FilmItem) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(film.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                Text(film.metaLine(), color = TMovieColors.Secondary, fontSize = 12.sp)
-                Text(film.genreLine(), color = TMovieColors.Secondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text(film.metaLine, color = TMovieColors.Secondary, fontSize = 12.sp)
+                Text(film.genreLine, color = TMovieColors.Secondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
             SaveButton(film)
         }

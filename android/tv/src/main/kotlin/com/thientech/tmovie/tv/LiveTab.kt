@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.thientech.tmovie.core.designsystem.RemoteImage
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.player.Player
-import com.thientech.tmovie.feature.browse.Channel
+import com.thientech.tmovie.core.model.Channel
 import com.thientech.tmovie.feature.browse.categoryName
 import com.thientech.tmovie.feature.browse.countryName
 import com.thientech.tmovie.feature.browse.loadChannels

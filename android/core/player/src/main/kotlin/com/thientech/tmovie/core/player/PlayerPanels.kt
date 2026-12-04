@@ -40,7 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thientech.tmovie.core.designsystem.TMovieColors
-import com.thientech.tmovie.core.model.ServerData
+import com.thientech.tmovie.core.model.Episode
 
 enum class AspectMode(val label: String) { Fit("Vừa"), Zoom("Phóng"), Fill("Giãn") }
 
@@ -113,7 +113,7 @@ fun SettingsPanel(
 @Composable
 fun EpisodePanel(
     servers: List<String>,
-    lists: List<List<ServerData>>,
+    lists: List<List<Episode>>,
     currentServer: Int,
     currentIndex: Int,
     onPick: (Int, Int) -> Unit,
@@ -140,12 +140,12 @@ fun EpisodePanel(
                         .height(44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (current) TMovieColors.Brand else Color.White.copy(alpha = 0.10f))
-                        .clickable(enabled = ep.streamUrl != null) { onPick(shown, i) },
+                        .clickable(enabled = ep.stream != null) { onPick(shown, i) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         ep.name ?: "${i + 1}",
-                        color = if (ep.streamUrl == null) Color.White.copy(alpha = 0.3f) else Color.White,
+                        color = if (ep.stream == null) Color.White.copy(alpha = 0.3f) else Color.White,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                     )

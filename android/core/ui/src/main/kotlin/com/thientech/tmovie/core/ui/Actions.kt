@@ -39,8 +39,8 @@ import com.thientech.tmovie.core.designsystem.PlayCapsule
 import com.thientech.tmovie.core.designsystem.PlayWide
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.glass
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.rust.Core
 import com.thientech.tmovie.core.player.Player
 import kotlinx.coroutines.launch
 
@@ -48,7 +48,7 @@ enum class SaveStyle { Column, Wide, Circle }
 
 /** "+ Danh sách" ↔ "✓ Danh sách", backed by the shared [Library] so every copy updates together. */
 @Composable
-fun SaveButton(film: FilmItem, style: SaveStyle = SaveStyle.Column, modifier: Modifier = Modifier) {
+fun SaveButton(film: Film, style: SaveStyle = SaveStyle.Column, modifier: Modifier = Modifier) {
     val saved by Library.saved.collectAsStateWithLifecycle()
     val isSaved = saved.any { it.film.slug == film.slug }
     val haptics = LocalHapticFeedback.current
@@ -84,7 +84,7 @@ fun SaveButton(film: FilmItem, style: SaveStyle = SaveStyle.Column, modifier: Mo
 
 /** "Xem ngay" / "Phát" from anywhere a film shows: fetches the detail, then starts or resumes playback. */
 @Composable
-fun PlayFilmButton(film: FilmItem, capsule: Boolean, modifier: Modifier = Modifier) {
+fun PlayFilmButton(film: Film, capsule: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val history by Library.history.collectAsStateWithLifecycle()
@@ -93,7 +93,7 @@ fun PlayFilmButton(film: FilmItem, capsule: Boolean, modifier: Modifier = Modifi
     val onClick: () -> Unit = {
         scope.launch {
             loading = true
-            val detail = runCatching { PhimApi.shared.detail(film.slug) }.getOrNull()
+            val detail = runCatching { Core.api.detail(film.slug) }.getOrNull()
             loading = false
             if (detail == null || !Player.start(context, detail)) {
                 Toast.makeText(context, "Phim này chưa có link phát", Toast.LENGTH_SHORT).show()

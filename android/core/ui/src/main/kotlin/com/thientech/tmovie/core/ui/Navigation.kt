@@ -7,8 +7,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.Source
 import kotlinx.serialization.Serializable
 
 // Type-safe routes. Features only emit these; the app's NavHost maps them to screens,
@@ -47,7 +47,7 @@ data class ListRoute(val title: String, val kind: String, val slug: String) {
     }
 }
 
-fun FilmItem.route(sourceId: String) = FilmRoute(slug, name, thumbImage, posterImage, sourceId)
+fun Film.route(sourceId: String) = FilmRoute(slug, name, thumb, poster, sourceId)
 
 /** How screens push; provided by the app around its NavHost. */
 class Navigator(

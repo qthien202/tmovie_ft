@@ -50,9 +50,10 @@ import androidx.compose.ui.unit.sp
 import com.thientech.tmovie.core.designsystem.RemoteImage
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.TMovieType
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.Filter
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 import kotlinx.coroutines.launch
 
 private val pages = listOf(
@@ -66,8 +67,8 @@ private val pages = listOf(
 fun OnboardingScreen(reduceMotion: Boolean, done: () -> Unit) {
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState { pages.size }
-    var posters by remember { mutableStateOf<List<FilmItem>>(emptyList()) }
-    LaunchedEffect(Unit) { posters = runCatching { PhimApi.shared.list(Source.Type("phim-moi-cap-nhat")).items }.getOrDefault(emptyList()) }
+    var posters by remember { mutableStateOf<List<Film>>(emptyList()) }
+    LaunchedEffect(Unit) { posters = runCatching { Core.api.list(Source.Type("phim-moi-cap-nhat"), 1, Filter()).items }.getOrDefault(emptyList()) }
 
     Box(Modifier.fillMaxSize().background(TMovieColors.Canvas)) {
         PosterWall(posters, animate = !reduceMotion)
@@ -99,7 +100,7 @@ fun OnboardingScreen(reduceMotion: Boolean, done: () -> Unit) {
 
 /** Tilted grid of posters drifting slowly. */
 @Composable
-private fun PosterWall(films: List<FilmItem>, animate: Boolean) {
+private fun PosterWall(films: List<Film>, animate: Boolean) {
     if (films.isEmpty()) return
     val drift by rememberInfiniteTransition(label = "wall").animateFloat(
         0f, if (animate) 1f else 0f, infiniteRepeatable(tween(40_000, easing = LinearEasing), RepeatMode.Reverse), label = "drift",
@@ -114,7 +115,7 @@ private fun PosterWall(films: List<FilmItem>, animate: Boolean) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 (films + films).filterIndexed { i, _ -> i % 4 == col }.forEach {
-                    RemoteImage(it.posterImage, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)))
+                    RemoteImage(it.poster, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)))
                 }
             }
         }

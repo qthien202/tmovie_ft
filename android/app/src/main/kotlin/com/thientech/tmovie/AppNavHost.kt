@@ -64,8 +64,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.thientech.tmovie.core.designsystem.TMovieColors
-import com.thientech.tmovie.core.model.FilmCategory
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.model.Category
+import com.thientech.tmovie.core.rust.Core
 import com.thientech.tmovie.core.player.Player
 import com.thientech.tmovie.core.ui.AccountCard
 import com.thientech.tmovie.core.ui.FilmRoute
@@ -142,13 +142,13 @@ fun AppNavHost(link: String?, onLinkHandled: () -> Unit) {
         val uri = link?.let(android.net.Uri::parse) ?: return@LaunchedEffect
         val slug = uri.pathSegments.firstOrNull() ?: return@LaunchedEffect onLinkHandled()
         when (uri.host) {
-            "phim" -> runCatching { PhimApi.shared.detail(slug) }.getOrNull()?.let { detail ->
-                nav.navigate(detail.toItem().route("link/$slug"))
+            "phim" -> runCatching { Core.api.detail(slug) }.getOrNull()?.let { detail ->
+                nav.navigate(detail.film.route("link/$slug"))
                 // `?play=1` starts (or resumes) playback straight away.
                 if (uri.getQueryParameter("play") != null) Player.start(context, detail, fromDetail = true)
             }
             "the-loai" -> {
-                val name = runCatching { PhimApi.shared.taxonomy(PhimApi.Taxonomy.Genres) }.getOrDefault(emptyList<FilmCategory>())
+                val name = runCatching { Core.api.taxonomy(false) }.getOrDefault(emptyList<Category>())
                     .firstOrNull { it.slug == slug }?.name ?: slug
                 nav.navigate(ListRoute.genre(name, slug))
             }
