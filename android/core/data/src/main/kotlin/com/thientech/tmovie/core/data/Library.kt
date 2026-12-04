@@ -1,7 +1,15 @@
 package com.thientech.tmovie.core.data
 
 import android.content.Context
-import com.thientech.tmovie.core.model.FilmItem
+import com.thientech.tmovie.core.model.EpisodeRef
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.WatchRecord
+import com.thientech.tmovie.core.model.filmFromJson
+import com.thientech.tmovie.core.model.filmToJson
+import com.thientech.tmovie.core.model.recordWatch
+import com.thientech.tmovie.core.model.watchFromJson
+import com.thientech.tmovie.core.model.watchProgress
+import com.thientech.tmovie.core.model.watchToJson
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,35 +23,22 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
-@Serializable
-data class SavedFilm(val film: FilmItem, val addedAt: Long)
+data class SavedFilm(val film: Film, val addedAt: Long)
 
-@Serializable
-data class WatchRecord(
-    val film: FilmItem,
-    val serverIndex: Int = 0,
-    val episodeIndex: Int = 0,
-    val episodeName: String = "",
-    val lastEpisodeSlug: String = "",
-    /** Seconds watched / total, per episode slug, for resume and progress bars. */
-    val positions: Map<String, Double> = emptyMap(),
-    val durations: Map<String, Double> = emptyMap(),
-    val updatedAt: Long = 0,
-) {
-    fun progress(episodeSlug: String): Float {
-        val d = durations[episodeSlug] ?: return 0f
-        return if (d > 0) ((positions[episodeSlug] ?: 0.0) / d).toFloat().coerceIn(0f, 1f) else 0f
-    }
+/** 0…1 of an episode watched (tmovie-core's rule). */
+fun WatchRecord.progress(episodeSlug: String): Float = watchProgress(this, episodeSlug).toFloat()
 
-    /** Progress of the episode last played, for "Xem tiếp" cards. */
-    val lastProgress: Float get() = progress(lastEpisodeSlug)
-}
-
-@Serializable
-private data class LibraryFile(val saved: List<SavedFilm> = emptyList(), val history: List<WatchRecord> = emptyList())
+/** Progress of the episode last played, for "Xem tiếp" cards. */
+val WatchRecord.lastProgress: Float get() = progress(episodeSlug)
 
 /**
  * On-device library (replaces the Flutter Drift tables): My List, watch history, resume points.
@@ -52,7 +47,7 @@ private data class LibraryFile(val saved: List<SavedFilm> = emptyList(), val his
 // ponytail: one JSON file rewritten on change; move to Room if the library grows to thousands of rows.
 @OptIn(FlowPreview::class)
 object Library {
-    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+    private val json = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var file: File
 
@@ -67,16 +62,24 @@ object Library {
 
     fun init(context: Context) {
         file = File(context.filesDir, "library.json")
-        runCatching { json.decodeFromString<LibraryFile>(file.readText()) }.getOrNull()?.let {
-            _saved.value = it.saved
-            _history.value = it.history
+        // Films and records are read by the core (it also reads the field names older versions wrote).
+        runCatching { json.parseToJsonElement(file.readText()).jsonObject }.getOrNull()?.let { root ->
+            _saved.value = root["saved"]?.jsonArray.orEmpty().mapNotNull { e ->
+                val o = e.jsonObject
+                filmFromJson(o["film"].toString())?.let { SavedFilm(it, o["addedAt"]?.jsonPrimitive?.longOrNull ?: 0) }
+            }
+            _history.value = root["history"]?.jsonArray.orEmpty().mapNotNull { watchFromJson(it.toString()) }
         }
         kotlinx.coroutines.flow.merge(_saved, _history).drop(2).debounce(500).onEach { persist() }.launchIn(scope)
     }
 
     private fun persist() {
         val tmp = File(file.parentFile, "library.json.tmp")
-        tmp.writeText(json.encodeToString(LibraryFile.serializer(), LibraryFile(_saved.value, _history.value)))
+        val root = buildJsonObject {
+            put("saved", JsonArray(_saved.value.map { buildJsonObject { put("film", json.parseToJsonElement(filmToJson(it.film))); put("addedAt", JsonPrimitive(it.addedAt)) } }))
+            put("history", JsonArray(_history.value.map { json.parseToJsonElement(watchToJson(it)) }))
+        }
+        tmp.writeText(root.toString())
         tmp.renameTo(file)
     }
 
@@ -85,7 +88,7 @@ object Library {
     fun record(slug: String): WatchRecord? = _history.value.firstOrNull { it.film.slug == slug }
 
     /** Adds or removes from My List; returns the new state. */
-    fun toggleSaved(film: FilmItem): Boolean {
+    fun toggleSaved(film: Film): Boolean {
         val wasSaved = isSaved(film.slug)
         _saved.update { list ->
             if (wasSaved) list.filterNot { it.film.slug == film.slug }
@@ -95,19 +98,10 @@ object Library {
     }
 
     /** Called by the player on start, every 10s, on episode switch and on close. */
-    fun save(film: FilmItem, server: Int, episode: Int, episodeName: String, episodeSlug: String, position: Double, duration: Double) {
+    fun save(film: Film, server: Int, episode: Int, episodeName: String, episodeSlug: String, position: Double, duration: Double) {
         _history.update { list ->
-            val old = list.firstOrNull { it.film.slug == film.slug } ?: WatchRecord(film)
-            val new = old.copy(
-                film = film,
-                serverIndex = server,
-                episodeIndex = episode,
-                episodeName = episodeName,
-                lastEpisodeSlug = episodeSlug,
-                positions = if (position > 0) old.positions + (episodeSlug to position) else old.positions,
-                durations = if (duration > 0) old.durations + (episodeSlug to duration) else old.durations,
-                updatedAt = System.currentTimeMillis(),
-            )
+            val new = recordWatch(list.firstOrNull { it.film.slug == film.slug }, film, EpisodeRef(server.toUInt(), episode.toUInt()),
+                episodeName, episodeSlug, position, duration, System.currentTimeMillis().toDouble())
             listOf(new) + list.filterNot { it.film.slug == film.slug }
         }
     }
@@ -125,14 +119,14 @@ object Library {
             val bySlug = local.associateBy { it.film.slug }.toMutableMap()
             history.forEach { e ->
                 val existing = bySlug[e.film.slug]
-                if (existing == null || existing.updatedAt < e.timestamp) {
+                if (existing == null || existing.updatedAt < e.timestamp.toDouble()) {
                     val name = e.episode.orEmpty()
                     val positions = playback.filterKeys { it.startsWith("${e.film.slug}_") }.mapKeys { it.key.removePrefix("${e.film.slug}_") }
                     bySlug[e.film.slug] = (existing ?: WatchRecord(e.film)).copy(
                         episodeName = name,
-                        lastEpisodeSlug = existing?.lastEpisodeSlug?.takeIf { existing.episodeName == name } ?: name,
+                        episodeSlug = existing?.episodeSlug?.takeIf { existing.episodeName == name } ?: name,
                         positions = (existing?.positions.orEmpty()) + positions,
-                        updatedAt = e.timestamp,
+                        updatedAt = e.timestamp.toDouble(),
                     )
                 }
             }

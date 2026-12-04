@@ -27,13 +27,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thientech.tmovie.core.data.Library
 import com.thientech.tmovie.core.designsystem.TMovieColors
-import com.thientech.tmovie.core.model.FilmItem
+import com.thientech.tmovie.core.model.Film
 import kotlinx.coroutines.delay
 
 /** What's been watched (with progress) and My List, like the phone's "Của tôi"; history can be cleared. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun HistoryTab(onOpen: (FilmItem) -> Unit) {
+fun HistoryTab(onOpen: (Film) -> Unit) {
     val history by Library.history.collectAsStateWithLifecycle()
     val saved by Library.saved.collectAsStateWithLifecycle()
     var showSaved by rememberSaveable { mutableStateOf(false) }

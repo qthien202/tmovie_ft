@@ -61,12 +61,13 @@ import com.thientech.tmovie.core.designsystem.RemoteImage
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.TMovieType
 import com.thientech.tmovie.core.designsystem.glass
-import com.thientech.tmovie.core.model.FilmDetail
-import com.thientech.tmovie.core.model.FilmImage
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.model.FilmPerson
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Detail
+import com.thientech.tmovie.core.model.Filter
+import com.thientech.tmovie.core.model.tmdbImage
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.Person
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 import com.thientech.tmovie.core.player.Player
 import com.thientech.tmovie.core.ui.FilmRoute
 import com.thientech.tmovie.core.ui.PosterCard
@@ -84,10 +85,10 @@ private enum class Tab(val title: String) { Episodes("Tập phim"), Similar("Tư
 fun DetailScreen(route: FilmRoute) {
     val context = LocalContext.current
     val nav = rememberNavigator()
-    var detail by remember { mutableStateOf<FilmDetail?>(null) }
-    var people by remember { mutableStateOf<List<FilmPerson>>(emptyList()) }
-    var backdrops by remember { mutableStateOf<List<FilmImage>>(emptyList()) }
-    var similar by remember { mutableStateOf<List<FilmItem>>(emptyList()) }
+    var detail by remember { mutableStateOf<Detail?>(null) }
+    var people by remember { mutableStateOf<List<Person>>(emptyList()) }
+    var backdrops by remember { mutableStateOf<List<String>>(emptyList()) }
+    var similar by remember { mutableStateOf<List<Film>>(emptyList()) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     var expanded by remember { mutableStateOf(false) }
@@ -98,21 +99,21 @@ fun DetailScreen(route: FilmRoute) {
     LaunchedEffect(route.slug, attempt) {
         failed = false
         coroutineScope {
-            val p = async { runCatching { PhimApi.shared.peoples(route.slug) }.getOrDefault(emptyList()) }
-            val i = async { runCatching { PhimApi.shared.images(route.slug) }.getOrDefault(emptyList()) }
-            detail = runCatching { PhimApi.shared.detail(route.slug) }.onFailure { failed = true }.getOrNull()
-            detail?.category?.firstOrNull()?.slug?.let { g ->
-                similar = runCatching { PhimApi.shared.list(Source.Genre(g)).items }.getOrDefault(emptyList()).filter { it.slug != route.slug }
+            val p = async { runCatching { Core.api.people(route.slug) }.getOrDefault(emptyList()) }
+            val i = async { runCatching { Core.api.backdrops(route.slug) }.getOrDefault(emptyList()) }
+            detail = runCatching { Core.api.detail(route.slug) }.onFailure { failed = true }.getOrNull()
+            detail?.film?.category?.firstOrNull()?.slug?.let { g ->
+                similar = runCatching { Core.api.list(Source.Genre(g), 1, Filter()).items }.getOrDefault(emptyList()).filter { it.slug != route.slug }
             }
             people = p.await()
-            backdrops = i.await().filter { it.type == "backdrop" }
+            backdrops = i.await()
         }
     }
 
     val d = detail
-    val film = d?.toItem()
+    val film = d?.film
     val servers = d?.episodes.orEmpty()
-    val isSeries = servers.any { (it.serverData?.size ?: 0) > 1 }
+    val isSeries = servers.any { it.serverData.size > 1 }
     val tabs = buildList { if (isSeries) add(Tab.Episodes); add(Tab.Similar); if (backdrops.isNotEmpty()) add(Tab.Images) }
     val current = if (tab in tabs) tab else tabs.first()
     val grid = rememberLazyGridState()
@@ -136,7 +137,7 @@ fun DetailScreen(route: FilmRoute) {
                         }
                         .sharedFilm(route.sourceId),
                 ) {
-                    RemoteImage(film?.thumbImage ?: route.thumb, Modifier.fillMaxSize(), route.name)
+                    RemoteImage(film?.thumb ?: route.thumb, Modifier.fillMaxSize(), route.name)
                     Box(
                         Modifier.fillMaxSize().background(
                             Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.3f to Color.Transparent, 0.6f to Color.Transparent, 1f to TMovieColors.Canvas),
@@ -146,8 +147,8 @@ fun DetailScreen(route: FilmRoute) {
             }
             fullSpan("title") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(d?.name ?: route.name, style = TMovieType.Title, color = Color.White)
-                    d?.originName?.takeIf { it.isNotBlank() }?.let { Text(it, color = TMovieColors.Secondary, fontSize = 15.sp) }
+                    Text(d?.film?.name ?: route.name, style = TMovieType.Title, color = Color.White)
+                    d?.film?.originName?.takeIf { it.isNotBlank() }?.let { Text(it, color = TMovieColors.Secondary, fontSize = 15.sp) }
                     MetaRow(d)
                     PlayWide(
                         title = record?.let { "Tiếp tục ${it.episodeName}" } ?: "Phát",
@@ -175,7 +176,7 @@ fun DetailScreen(route: FilmRoute) {
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                     if (film != null) SaveButton(film)
                     Action("Chia sẻ", Icons.AutoMirrored.Filled.Send) {
-                        val text = "${d?.name ?: route.name}${d?.originName?.let { " ($it)" } ?: ""} — đang xem trên TMovie"
+                        val text = "${d?.film?.name ?: route.name}${d?.film?.originName?.let { " ($it)" } ?: ""} — đang xem trên TMovie"
                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
                     }
                     d?.trailerUrl?.takeIf { it.isNotBlank() }?.let { url ->
@@ -188,7 +189,7 @@ fun DetailScreen(route: FilmRoute) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(actors) { p ->
                         Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            RemoteImage(p.profileUrl(), Modifier.size(64.dp).clip(CircleShape))
+                            RemoteImage(tmdbImage(p.profilePath, "w185"), Modifier.size(64.dp).clip(CircleShape))
                             Text(p.name.orEmpty(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(p.character.orEmpty(), color = TMovieColors.Secondary, fontSize = 11.sp, maxLines = 1)
                         }
@@ -224,7 +225,7 @@ fun DetailScreen(route: FilmRoute) {
                 }
                 Tab.Images -> backdrops.forEachIndexed { i, img ->
                     fullSpan("img$i") {
-                        RemoteImage(img.url(), Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)))
+                        RemoteImage(tmdbImage(img, "w780"), Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)))
                     }
                 }
             }
@@ -237,8 +238,8 @@ fun DetailScreen(route: FilmRoute) {
 }
 
 @Composable
-private fun MetaRow(d: FilmDetail?) {
-    val film = d?.toItem() ?: return
+private fun MetaRow(d: Detail?) {
+    val film = d?.film ?: return
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         film.rating?.let { Text("★ " + String.format(java.util.Locale.US, "%.1f", it), color = Color(0xFFFFD60A), fontSize = 13.sp) }
         film.year?.let { Text("$it", color = TMovieColors.Secondary, fontSize = 13.sp) }
@@ -247,12 +248,12 @@ private fun MetaRow(d: FilmDetail?) {
                 modifier = Modifier.border(1.dp, TMovieColors.Secondary, RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
         }
         film.episodeCurrent?.let { Text(it, color = TMovieColors.Secondary, fontSize = 13.sp, maxLines = 1) }
-        d.time?.takeIf { it.isNotBlank() }?.let { Text(it, color = TMovieColors.Secondary, fontSize = 13.sp, maxLines = 1) }
+        film.time?.takeIf { it.isNotBlank() }?.let { Text(it, color = TMovieColors.Secondary, fontSize = 13.sp, maxLines = 1) }
     }
 }
 
 @Composable
-private fun Credits(d: FilmDetail?, people: List<FilmPerson>) {
+private fun Credits(d: Detail?, people: List<Person>) {
     // PhimAPI fills unknown credits with "Đang cập nhật".
     val known = { s: String -> s.isNotBlank() && s != "Đang cập nhật" }
     val actors = d?.actor.orEmpty().filter(known).take(4)

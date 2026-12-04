@@ -10,7 +10,8 @@ android {
 }
 
 dependencies {
-    api(project(":core:network"))
+    api(project(":core:rust"))
+    api(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(platform(libs.firebase.bom))

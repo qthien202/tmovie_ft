@@ -47,11 +47,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thientech.tmovie.core.designsystem.TMovieColors
-import com.thientech.tmovie.core.model.FilmCategory
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.Filter
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Category
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.Filter
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 import java.time.Year
 
 private val kinds = listOf("phim-moi-cap-nhat" to "Tất cả phim", "phim-bo" to "Phim bộ", "phim-le" to "Phim lẻ", "hoat-hinh" to "Hoạt hình", "tv-shows" to "TV Shows")
@@ -64,16 +64,16 @@ private enum class Facet(val label: String) { Kind("Loại phim"), Genre("Thể 
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun BrowseTab(onOpen: (FilmItem) -> Unit) {
+fun BrowseTab(onOpen: (Film) -> Unit) {
     var kind by rememberSaveable { mutableStateOf(kinds[0].first) }
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
     var country by rememberSaveable { mutableStateOf<String?>(null) }
     var year by rememberSaveable { mutableStateOf<Int?>(null) }
-    var genres by remember { mutableStateOf(emptyList<FilmCategory>()) }
-    var countries by remember { mutableStateOf(emptyList<FilmCategory>()) }
+    var genres by remember { mutableStateOf(emptyList<Category>()) }
+    var countries by remember { mutableStateOf(emptyList<Category>()) }
     LaunchedEffect(Unit) {
-        genres = runCatching { PhimApi.shared.taxonomy(PhimApi.Taxonomy.Genres) }.getOrDefault(emptyList())
-        countries = runCatching { PhimApi.shared.taxonomy(PhimApi.Taxonomy.Countries) }.getOrDefault(emptyList())
+        genres = runCatching { Core.api.taxonomy(false) }.getOrDefault(emptyList())
+        countries = runCatching { Core.api.taxonomy(true) }.getOrDefault(emptyList())
     }
     var picking by remember { mutableStateOf<Facet?>(null) }
     // Focus goes back to the pill once the picker has left the tree.

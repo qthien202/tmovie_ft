@@ -78,8 +78,9 @@ import androidx.media3.ui.PlayerView
 import com.thientech.tmovie.core.data.Library
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.TMovieTheme
-import com.thientech.tmovie.core.model.FilmDetail
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.model.Detail
+import com.thientech.tmovie.core.model.detailFromJson
+import com.thientech.tmovie.core.rust.Core
 import com.thientech.tmovie.core.player.PlaybackState
 import com.thientech.tmovie.core.player.PlayerActivity
 import com.thientech.tmovie.core.player.StreamPlayer
@@ -103,9 +104,9 @@ class TvPlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val liveUrl = intent.getStringExtra(PlayerActivity.EXTRA_LIVE_URL)
-        val detail = intent.getStringExtra(PlayerActivity.EXTRA_DETAIL)?.let { PhimApi.json.decodeFromString(FilmDetail.serializer(), it) }
+        val detail = intent.getStringExtra(PlayerActivity.EXTRA_DETAIL)?.let(::detailFromJson)
         if (detail == null && liveUrl == null) return finish()
-        slug = detail?.slug
+        slug = detail?.film?.slug
         exo = if (liveUrl != null) {
             StreamPlayer.create(this, live = true, userAgent = intent.getStringExtra(PlayerActivity.EXTRA_LIVE_USER_AGENT), referrer = intent.getStringExtra(PlayerActivity.EXTRA_LIVE_REFERRER))
         } else {
@@ -132,19 +133,19 @@ class TvPlayerActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun FilmPlayer(detail: FilmDetail, startServer: Int, startIndex: Int) {
+    private fun FilmPlayer(detail: Detail, startServer: Int, startIndex: Int) {
         val servers = detail.episodes.orEmpty().map { it.serverData.orEmpty() }
         var server by remember { mutableIntStateOf(startServer) }
         var index by remember { mutableIntStateOf(startIndex) }
         val episodes = servers.getOrNull(server).orEmpty()
         val episode = episodes.getOrNull(index)
-        val nextIndex = (index + 1 until episodes.size).firstOrNull { episodes[it].streamUrl != null }
+        val nextIndex = (index + 1 until episodes.size).firstOrNull { episodes[it].stream != null }
         val playback = rememberPlaybackState(exo)
 
         fun save() {
             val ep = episode ?: return
             Library.save(
-                film = detail.toItem(), server = server, episode = index, episodeName = ep.name.orEmpty(), episodeSlug = ep.slug.orEmpty(),
+                film = detail.film, server = server, episode = index, episodeName = ep.name.orEmpty(), episodeSlug = ep.slug.orEmpty(),
                 position = exo.currentPosition / 1000.0, duration = exo.duration.takeIf { it > 0 }?.div(1000.0) ?: 0.0,
             )
         }
@@ -154,9 +155,9 @@ class TvPlayerActivity : ComponentActivity() {
         // Load the episode, resuming unless it was basically finished.
         LaunchedEffect(server, index) {
             val ep = episode ?: return@LaunchedEffect
-            val url = ep.streamUrl ?: return@LaunchedEffect
-            exo.setMediaItem(MediaItem.Builder().setUri(url).setMediaMetadata(MediaMetadata.Builder().setTitle(detail.name).setSubtitle(ep.name).build()).build())
-            val record = Library.record(detail.slug)
+            val url = ep.stream ?: return@LaunchedEffect
+            exo.setMediaItem(MediaItem.Builder().setUri(url).setMediaMetadata(MediaMetadata.Builder().setTitle(detail.film.name).setSubtitle(ep.name).build()).build())
+            val record = Library.record(detail.film.slug)
             val resume = record?.positions?.get(ep.slug.orEmpty()) ?: record?.positions?.get(ep.name.orEmpty()) ?: 0.0
             val total = record?.durations?.get(ep.slug.orEmpty()) ?: 0.0
             if (resume > 5 && (total == 0.0 || resume < total - 20)) exo.seekTo((resume * 1000).toLong())
@@ -184,7 +185,7 @@ class TvPlayerActivity : ComponentActivity() {
 
         PlayerScreen(
             playback = playback,
-            title = detail.name,
+            title = detail.film.name,
             subtitle = episode?.name?.let { if (servers.size > 1) "$it · ${detail.episodes?.getOrNull(server)?.serverName.orEmpty()}" else it }.orEmpty(),
             live = false,
             offline = !online,
@@ -196,7 +197,7 @@ class TvPlayerActivity : ComponentActivity() {
                     Pivot(Tv.Start) {
                         LazyRow(Modifier.focusRestorer(), state, PaddingValues(start = Tv.Start, end = Tv.End, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             itemsIndexed(episodes, { i, _ -> i }) { i, ep ->
-                                val label = ep.name ?: "Tập ${i + 1}"
+                                val label = ep.label
                                 if (i == index) Chip(label, {}, selected = true, focusRequester = focus)
                                 else Chip(label, { switchTo(server, i) })
                             }

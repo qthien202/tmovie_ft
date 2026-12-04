@@ -60,6 +60,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - uses: ./.github/actions/rust-android
+
       - name: Configure release signing
         if: env.KEYSTORE_BASE64 != ''
         run: |

@@ -88,14 +88,14 @@ pub fn init() -> Account {
                 fb_member(&uid, &on_member);
                 spawn_local(async move {
                     let e: Value = serde_json::from_str(&text(fb_get(&format!("entitlements/{uid}"))).await).unwrap_or_default();
-                    crate::api::ADULT.with(|c| c.set(e["allowAdult"] == Value::Bool(true)));
+                    crate::api::set_allow_adult(e["allowAdult"] == Value::Bool(true));
                     pull(&uid).await;
                     a.lib.update(|v| *v += 1);
                 });
             }
             None => {
                 fb_member("", &on_member);
-                crate::api::ADULT.with(|c| c.set(false));
+                crate::api::set_allow_adult(false);
                 store::set("tm.member", &false);
                 a.member.set(Some(false));
             }
@@ -187,7 +187,7 @@ struct Remote {
 fn film_of(v: &Value) -> Option<(Film, f64, String)> {
     let slug = v["slug"].as_str()?.to_string();
     let name = v["name"].as_str()?.to_string();
-    let film = Film { slug, name, origin_name: v["originName"].as_str().map(String::from), thumb_url: v["thumbUrl"].as_str().map(String::from), ..Default::default() };
+    let film = Film { slug, name, origin_name: v["originName"].as_str().map(String::from), thumb_url: v["thumbUrl"].as_str().map(String::from), ..Default::default() }.prepare();
     Some((film, v["timestamp"].as_f64().unwrap_or(0.0), v["episode"].as_str().unwrap_or("").to_string()))
 }
 

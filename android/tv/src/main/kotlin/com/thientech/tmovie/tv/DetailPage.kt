@@ -49,10 +49,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thientech.tmovie.core.data.Library
 import com.thientech.tmovie.core.designsystem.TMovieColors
-import com.thientech.tmovie.core.model.FilmDetail
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Detail
+import com.thientech.tmovie.core.model.Filter
+import com.thientech.tmovie.core.model.tmdbImage
+import com.thientech.tmovie.core.data.progress
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 import com.thientech.tmovie.core.player.Player
 
 private const val EpisodeBlock = 50
@@ -64,27 +67,26 @@ private const val EpisodeBlock = 50
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun DetailPage(film: FilmItem, top: Boolean, onOpen: (FilmItem) -> Unit) {
+fun DetailPage(film: Film, top: Boolean, onOpen: (Film) -> Unit) {
     val context = LocalContext.current
-    val detail by produceState<FilmDetail?>(null, film.slug) { value = runCatching { PhimApi.shared.detail(film.slug) }.getOrNull() }
+    val detail by produceState<Detail?>(null, film.slug) { value = runCatching { Core.api.detail(film.slug) }.getOrNull() }
     val backdrop by produceState<String?>(null, film.slug) {
-        value = runCatching { PhimApi.shared.images(film.slug) }.getOrDefault(emptyList())
-            .let { imgs -> imgs.firstOrNull { it.type == "backdrop" && it.iso6391 == null } ?: imgs.firstOrNull { it.type == "backdrop" } }?.url("w1280")
+        value = runCatching { Core.api.backdrops(film.slug) }.getOrDefault(emptyList()).firstOrNull()?.let { tmdbImage(it, "w1280") }
     }
-    val similar by produceState(emptyList<FilmItem>(), film.slug) {
+    val similar by produceState(emptyList<Film>(), film.slug) {
         val genre = film.category?.firstOrNull()?.slug ?: return@produceState
-        value = runCatching { PhimApi.shared.list(Source.Genre(genre)).items }.getOrDefault(emptyList()).filter { it.slug != film.slug }
+        value = runCatching { Core.api.list(Source.Genre(genre), 1, Filter()).items }.getOrDefault(emptyList()).filter { it.slug != film.slug }
     }
     val history by Library.history.collectAsStateWithLifecycle()
     val saved by Library.saved.collectAsStateWithLifecycle()
     val record = history.firstOrNull { it.film.slug == film.slug }
     val isSaved = saved.any { it.film.slug == film.slug }
     val d = detail
-    val item = d?.toItem() ?: film
+    val item = d?.film ?: film
     val servers = d?.episodes.orEmpty()
-    var server by remember(d) { mutableIntStateOf(record?.serverIndex?.coerceIn(0, (servers.size - 1).coerceAtLeast(0)) ?: 0) }
+    var server by remember(d) { mutableIntStateOf(record?.server?.toInt()?.coerceIn(0, (servers.size - 1).coerceAtLeast(0)) ?: 0) }
     val episodes = servers.getOrNull(server)?.serverData.orEmpty()
-    val current = record?.takeIf { it.serverIndex == server }?.episodeIndex ?: 0
+    val current = record?.takeIf { it.server.toInt() == server }?.episode?.toInt() ?: 0
     var block by remember(d, server) { mutableIntStateOf(current / EpisodeBlock) }
 
     val play = remember { FocusRequester() }
@@ -96,7 +98,7 @@ fun DetailPage(film: FilmItem, top: Boolean, onOpen: (FilmItem) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(TMovieColors.Canvas)) {
         val w = maxWidth
         val h = maxHeight
-        Backdrop(backdrop ?: item.thumbImage)
+        Backdrop(backdrop ?: item.thumb)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim }.background(TMovieColors.Canvas))
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 64.dp)) {
             item("info") {
@@ -108,10 +110,10 @@ fun DetailPage(film: FilmItem, top: Boolean, onOpen: (FilmItem) -> Unit) {
                         }
                         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             item.rating?.let { Text("★ ${"%.1f".format(it)}", color = Color(0xFFFFD166), fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-                            Text(item.metaLine(), color = Color.White.copy(alpha = 0.9f), fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            Text(item.metaLine, color = Color.White.copy(alpha = 0.9f), fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                             item.quality?.takeIf { it.isNotBlank() }?.let { Badge(it) }
                         }
-                        Text(item.genreLine(), color = TMovieColors.Secondary, fontSize = 16.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                        Text(item.genreLine, color = TMovieColors.Secondary, fontSize = 16.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
                         d?.content?.let { html ->
                             Text(html.replace(Regex("<[^>]*>"), "").replace("&nbsp;", " ").trim(), color = Color.White.copy(alpha = 0.85f), fontSize = 17.sp,
                                 lineHeight = 25.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp))
@@ -127,8 +129,8 @@ fun DetailPage(film: FilmItem, top: Boolean, onOpen: (FilmItem) -> Unit) {
                         ) {
                             val label = when {
                                 d == null -> "Đang tải…"
-                                !d.isPlayable -> "Chưa có tập để xem"
-                                record != null -> "Tiếp tục · ${record.episodeName.ifBlank { "Tập ${record.episodeIndex + 1}" }}"
+                                !d.playable -> "Chưa có tập để xem"
+                                record != null -> "Tiếp tục · ${com.thientech.tmovie.core.model.watchLabel(record)}"
                                 else -> "Phát"
                             }
                             Chip(label, { if (d != null && top) Player.start(context, d, fromDetail = true) }, focusRequester = play) { fg ->
@@ -166,12 +168,12 @@ fun DetailPage(film: FilmItem, top: Boolean, onOpen: (FilmItem) -> Unit) {
                 Shelf("Tập phim · ${episodes.size}", shown, { it.index }) { (i, ep) ->
                     val progress = record?.progress(ep.slug.orEmpty()) ?: 0f
                     FocusCard(
-                        { if (top && ep.streamUrl != null) Player.play(context, d, server, i, fromDetail = true) },
+                        { if (top && ep.stream != null) Player.play(context, d, server, i, fromDetail = true) },
                         Modifier.width(156.dp).height(68.dp),
                         RoundedCornerShape(10.dp),
                     ) { focused ->
                         Box(Modifier.fillMaxSize().background(if (focused) Color.White else if (i == current && record != null) TMovieColors.Brand.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.1f)))
-                        Text(ep.name ?: "Tập ${i + 1}", color = if (focused) Color.Black else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        Text(ep.label, color = if (focused) Color.Black else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.Center).padding(horizontal = 10.dp))
                         if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(4.dp).background(TMovieColors.BrandLight))
                     }

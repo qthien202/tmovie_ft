@@ -22,6 +22,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        // The CPUs tmovie-core is built for (core/rust); JNA alone would add others the app can't run on.
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
         // Same id as the Flutter mobile app, so this replaces it in place (OTA + Play-less updates).
         applicationId = "com.thientech.mobile"
         minSdk = 24

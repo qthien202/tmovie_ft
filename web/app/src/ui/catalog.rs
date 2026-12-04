@@ -19,13 +19,13 @@ pub fn Catalog(title: String, source: Source) -> impl IntoView {
     let country = RwSignal::new(None::<Category>);
     let year = RwSignal::new(None::<i64>);
     let sort = RwSignal::new(None::<String>);
-    let is_country = matches!(source, Source::Country(_));
-    let is_genre = matches!(source, Source::Genre(_));
+    let is_country = matches!(source, Source::Country { .. });
+    let is_genre = matches!(source, Source::Genre { .. });
     let filtering = move || category.with(|c| c.is_some()) || country.with(|c| c.is_some()) || year.with(|y| y.is_some());
     let filter = move || Filter {
         category: category.get().and_then(|c| c.slug),
         country: country.get().and_then(|c| c.slug),
-        year: year.get(),
+        year: year.get().map(|y| y as i32),
         sort: sort.get(),
     };
     let src = StoredValue::new(source.clone());
@@ -52,8 +52,8 @@ pub fn Catalog(title: String, source: Source) -> impl IntoView {
                     if p.items.len() >= 4 {
                         // Ponytail: "Tất cả" on a slice opens the slice's own list (country/genre), not the filtered parent.
                         let more = match (&f.country, &f.category) {
-                            (Some(c), _) => Source::Country(c.clone()),
-                            (_, Some(g)) => Source::Genre(g.clone()),
+                            (Some(c), _) => Source::Country { slug: c.clone() },
+                            (_, Some(g)) => Source::Genre { slug: g.clone() },
                             _ => source.clone(),
                         };
                         shelves.update(|v| { v.push((k, t.to_string(), more, p.items)); v.sort_by_key(|s| s.0); });
@@ -65,7 +65,7 @@ pub fn Catalog(title: String, source: Source) -> impl IntoView {
     let featured = move || (!filtering()).then(|| pager.items.with(|v| v.first().cloned())).flatten();
     let tint = RwSignal::new("61,139,255".to_string());
     Effect::new(move |_| if let Some(f) = featured() {
-        let url = f.thumb();
+        let url = f.thumb.clone().unwrap_or_default();
         spawn_local(async move { if let Some(c) = glue::tint_of(&url).await { tint.set(c) } });
     });
 
@@ -142,11 +142,11 @@ pub fn Catalog(title: String, source: Source) -> impl IntoView {
                 let open = f.clone();
                 view! {
                     <div class="featured" on:click=move |_| n.open(open.clone())>
-                        <Img src=f.thumb() />
+                        <Img src=f.thumb.clone().unwrap_or_default() />
                         <div class="g"></div>
                         <div class="in">
                             <div class="title28">{f.name.clone()}</div>
-                            <span>{f.genre_line()}</span>
+                            <span>{f.genre_line.clone()}</span>
                             <div class="two">
                                 <PlayFilmButton film=f.clone() wide=true />
                                 <SaveButton film=f style=SaveStyle::Wide />
@@ -178,7 +178,7 @@ fn filter_untracked(category: RwSignal<Option<Category>>, country: RwSignal<Opti
     Filter {
         category: category.get_untracked().and_then(|c| c.slug),
         country: country.get_untracked().and_then(|c| c.slug),
-        year: year.get_untracked(),
+        year: year.get_untracked().map(|y| y as i32),
         sort: sort.get_untracked(),
     }
 }

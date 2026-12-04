@@ -56,10 +56,11 @@ import com.thientech.tmovie.core.designsystem.RemoteImage
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.TMovieType
 import com.thientech.tmovie.core.designsystem.glass
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.HotList
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.Filter
+import com.thientech.tmovie.core.model.Hot
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 import com.thientech.tmovie.core.ui.ListRoute
 import com.thientech.tmovie.core.ui.PlayFilmButton
 import com.thientech.tmovie.core.ui.PosterCard
@@ -109,26 +110,26 @@ private fun shortName(name: String) = name.split(':', '/', '(').first().trim()
  */
 @Composable
 fun ExploreScreen() {
-    var hot by remember { mutableStateOf<List<FilmItem>>(emptyList()) }
+    var hot by remember { mutableStateOf<List<Film>>(emptyList()) }
     var mood by remember { mutableIntStateOf(0) }
-    val moodFilms = remember { mutableStateMapOf<Int, List<FilmItem>>() }
-    val collectionFilms = remember { mutableStateMapOf<String, List<FilmItem>>() }
+    val moodFilms = remember { mutableStateMapOf<Int, List<Film>>() }
+    val collectionFilms = remember { mutableStateMapOf<String, List<Film>>() }
     var feed by remember { mutableStateOf(Feed.Upcoming) }
     val pagers = remember { Feed.entries.associateWith { it.pager() } }
     val pager = pagers.getValue(feed)
 
     LaunchedEffect(Unit) {
-        HotList.fetch()?.let { list -> hot = (list.films + list.series).distinctBy { it.slug } }
+        Core.api.hot()?.let { list -> hot = (list.films + list.series).distinctBy { it.slug } }
     }
     LaunchedEffect(Unit) {
         coroutineScope {
-            moods.mapIndexed { i, m -> async { i to runCatching { PhimApi.shared.list(m.route.source()).items }.getOrDefault(emptyList()) } }
+            moods.mapIndexed { i, m -> async { i to runCatching { Core.api.list(m.route.source(), 1, Filter()).items }.getOrDefault(emptyList()) } }
                 .awaitAll().forEach { (i, films) -> moodFilms[i] = films }
         }
     }
     LaunchedEffect(Unit) {
         coroutineScope {
-            collections.map { c -> async { c.title to runCatching { PhimApi.shared.list(c.route.source()).items.drop(1).take(3) }.getOrDefault(emptyList()) } }
+            collections.map { c -> async { c.title to runCatching { Core.api.list(c.route.source(), 1, Filter()).items.drop(1).take(3) }.getOrDefault(emptyList()) } }
                 .awaitAll().forEach { (t, films) -> collectionFilms[t] = films }
         }
     }
@@ -191,7 +192,7 @@ private fun SectionTitle(text: String) =
     Text(text, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
 
 @Composable
-private fun Stories(films: List<FilmItem>) {
+private fun Stories(films: List<Film>) {
     val nav = rememberNavigator()
     val ring = Brush.sweepGradient(listOf(TMovieColors.Brand, Color(0xFF9D8CFF), Color(0xFFFF8FB1), Color(0xFFFFD36E), TMovieColors.Brand))
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -202,7 +203,7 @@ private fun Stories(films: List<FilmItem>) {
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Box(Modifier.size(72.dp).clip(CircleShape).background(ring).padding(3.dp).clip(CircleShape).background(TMovieColors.Canvas).padding(3.dp).clip(CircleShape)) {
-                    RemoteImage(film.posterImage, Modifier.fillMaxSize(), film.name)
+                    RemoteImage(film.poster, Modifier.fillMaxSize(), film.name)
                 }
                 Text((if (i < 3) "🔥 " else "") + shortName(film.name), color = TMovieColors.Secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -212,11 +213,11 @@ private fun Stories(films: List<FilmItem>) {
 
 /** Three posters fanned like cards. */
 @Composable
-private fun Fan(posters: List<FilmItem>, width: Dp, modifier: Modifier = Modifier) {
+private fun Fan(posters: List<Film>, width: Dp, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.TopCenter) {
         posters.take(3).forEachIndexed { i, f ->
             RemoteImage(
-                f.posterImage,
+                f.poster,
                 Modifier
                     .zIndex(if (i == 1) 1f else 0f)
                     .offset(x = width * listOf(-0.55f, 0f, 0.55f)[i], y = if (i == 1) (-2).dp else 10.dp)
@@ -229,7 +230,7 @@ private fun Fan(posters: List<FilmItem>, width: Dp, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun MoodCard(mood: Mood, posters: List<FilmItem>, selected: Boolean, onClick: () -> Unit) {
+private fun MoodCard(mood: Mood, posters: List<Film>, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(26.dp)
     Box(
         Modifier
@@ -254,7 +255,7 @@ private fun MoodCard(mood: Mood, posters: List<FilmItem>, selected: Boolean, onC
 }
 
 @Composable
-private fun CollectionCard(c: Collection, posters: List<FilmItem>, modifier: Modifier) {
+private fun CollectionCard(c: Collection, posters: List<Film>, modifier: Modifier) {
     val nav = rememberNavigator()
     val shape = RoundedCornerShape(26.dp)
     Box(
@@ -272,10 +273,10 @@ private fun CollectionCard(c: Collection, posters: List<FilmItem>, modifier: Mod
 
 /** "Để TMovie chọn giúp": posters spin past like a slot machine and stop on one hot title. */
 @Composable
-private fun ShuffleCard(pool: List<FilmItem>) {
+private fun ShuffleCard(pool: List<Film>) {
     val scope = rememberCoroutineScope()
-    var shown by remember { mutableStateOf<FilmItem?>(null) }
-    var picked by remember { mutableStateOf<FilmItem?>(null) }
+    var shown by remember { mutableStateOf<Film?>(null) }
+    var picked by remember { mutableStateOf<Film?>(null) }
     var spinning by remember { mutableStateOf(false) }
     fun spin() {
         if (pool.isEmpty() || spinning) return
@@ -298,7 +299,7 @@ private fun ShuffleCard(pool: List<FilmItem>) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AnimatedContent(shown ?: pool.firstOrNull(), transitionSpec = { slideInVertically { it } togetherWith slideOutVertically { -it } }, label = "reel") { f ->
-            RemoteImage(f?.posterImage, Modifier.size(124.dp, 186.dp).clip(RoundedCornerShape(18.dp)).blur(if (spinning) 1.5.dp else 0.dp))
+            RemoteImage(f?.poster, Modifier.size(124.dp, 186.dp).clip(RoundedCornerShape(18.dp)).blur(if (spinning) 1.5.dp else 0.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (picked == null) "KHÔNG BIẾT XEM GÌ?" else "TMOVIE CHỌN CHO BẠN", color = TMovieColors.BrandLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)

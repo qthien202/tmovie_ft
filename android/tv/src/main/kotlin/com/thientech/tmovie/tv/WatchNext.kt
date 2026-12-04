@@ -12,8 +12,10 @@ import androidx.tvprovider.media.tv.PreviewProgram
 import androidx.tvprovider.media.tv.TvContractCompat
 import androidx.tvprovider.media.tv.TvContractCompat.WatchNextPrograms
 import androidx.tvprovider.media.tv.WatchNextProgram
-import com.thientech.tmovie.core.data.WatchRecord
-import com.thientech.tmovie.core.model.FilmItem
+import com.thientech.tmovie.core.model.WatchRecord
+import com.thientech.tmovie.core.data.lastProgress
+import com.thientech.tmovie.core.data.progress
+import com.thientech.tmovie.core.model.Film
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,21 +33,21 @@ object WatchNext {
 
     fun publish(context: Context, record: WatchRecord) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val art = record.film.thumbImage ?: return
+        val art = record.film.thumb ?: return
         val app = context.applicationContext
         scope.launch {
             runCatching {
-                val slug = record.lastEpisodeSlug
+                val slug = record.episodeSlug
                 val program = WatchNextProgram.Builder()
                     .setWatchNextType(WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE)
-                    .setType(if (record.film.type == "single") TvContractCompat.PreviewPrograms.TYPE_MOVIE else TvContractCompat.PreviewPrograms.TYPE_TV_EPISODE)
+                    .setType(if (record.film.kind == "single") TvContractCompat.PreviewPrograms.TYPE_MOVIE else TvContractCompat.PreviewPrograms.TYPE_TV_EPISODE)
                     .setTitle(record.film.name)
                     .setEpisodeTitle(record.episodeName.ifBlank { null })
                     .setPosterArtUri(Uri.parse(art))
                     .setPosterArtAspectRatio(TvContractCompat.PreviewPrograms.ASPECT_RATIO_16_9)
                     .setIntentUri(filmLink(record.film.slug))
                     .setInternalProviderId(record.film.slug)
-                    .setLastEngagementTimeUtcMillis(record.updatedAt)
+                    .setLastEngagementTimeUtcMillis(record.updatedAt.toLong())
                     .setLastPlaybackPositionMillis(((record.positions[slug] ?: 0.0) * 1000).toInt())
                     .setDurationMillis(((record.durations[slug] ?: 0.0) * 1000).toInt())
                     .setSearchable(true)
@@ -68,7 +70,7 @@ object WatchNext {
 object Featured {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    fun publish(context: Context, films: List<FilmItem>, art: Map<String, String>) {
+    fun publish(context: Context, films: List<Film>, art: Map<String, String>) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || films.isEmpty()) return
         val app = context.applicationContext
         scope.launch {
@@ -84,13 +86,13 @@ object Featured {
                 )
                 app.contentResolver.delete(TvContractCompat.buildPreviewProgramsUriForChannel(channel), null, null)
                 films.forEachIndexed { i, f ->
-                    val image = art[f.slug] ?: f.thumbImage ?: return@forEachIndexed
+                    val image = art[f.slug] ?: f.thumb ?: return@forEachIndexed
                     helper.publishPreviewProgram(
                         PreviewProgram.Builder()
                             .setChannelId(channel)
-                            .setType(if (f.type == "single") TvContractCompat.PreviewPrograms.TYPE_MOVIE else TvContractCompat.PreviewPrograms.TYPE_TV_SERIES)
+                            .setType(if (f.kind == "single") TvContractCompat.PreviewPrograms.TYPE_MOVIE else TvContractCompat.PreviewPrograms.TYPE_TV_SERIES)
                             .setTitle(f.name)
-                            .setDescription(f.metaLine())
+                            .setDescription(f.metaLine)
                             .setPosterArtUri(Uri.parse(image))
                             .setPosterArtAspectRatio(TvContractCompat.PreviewPrograms.ASPECT_RATIO_16_9)
                             .setIntentUri(filmLink(f.slug))

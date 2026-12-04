@@ -6,9 +6,9 @@ name: Android smoke test
 
 on:
   push:
-    paths: ['android/**', 'private', '.github/workflows/android-smoke.yml']
+    paths: ['android/**', 'rust/**', 'Cargo.*', 'private', '.github/workflows/android-smoke.yml']
   pull_request:
-    paths: ['android/**', 'private', '.github/workflows/android-smoke.yml']
+    paths: ['android/**', 'rust/**', 'Cargo.*', 'private', '.github/workflows/android-smoke.yml']
   workflow_dispatch:
     inputs:
       slug:
@@ -36,6 +36,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - uses: ./.github/actions/rust-android
 
       - uses: gradle/actions/setup-gradle@v4
 

@@ -29,7 +29,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.thientech.tmovie.core.player.StreamPlayer
 import androidx.media3.common.VideoSize
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.rust.Core
 import kotlinx.coroutines.delay
 
 /**
@@ -49,8 +49,8 @@ fun HeroPreview(slug: String, muted: Boolean, modifier: Modifier = Modifier) {
 
     LaunchedEffect(slug) {
         delay(1500)  // let the key art land first
-        val detail = runCatching { PhimApi.shared.detail(slug) }.getOrNull() ?: return@LaunchedEffect
-        val url = detail.episodes?.firstOrNull()?.serverData?.firstOrNull { it.streamUrl != null }?.streamUrl ?: return@LaunchedEffect
+        val detail = runCatching { Core.api.detail(slug) }.getOrNull() ?: return@LaunchedEffect
+        val url = detail.episodes?.firstOrNull()?.serverData?.firstOrNull { it.stream != null }?.stream ?: return@LaunchedEffect
         exo.setMediaItem(MediaItem.fromUri(url))
         exo.prepare()
         // Wait for the duration, seek past the opening, then loop a 45s window.

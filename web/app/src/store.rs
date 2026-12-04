@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Serialize};
 
 use crate::api::Film;
 
@@ -22,52 +22,27 @@ pub fn remove(key: &str) {
     if let Some(s) = storage() { let _ = s.remove_item(key); }
 }
 
-/// Watch progress per film, as the apps' WatchRecord.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Watch {
-    pub film: Film,
-    pub server: usize,
-    pub episode: usize,
-    pub episode_name: String,
-    pub episode_slug: String,
-    /// Seconds watched / total per episode slug.
-    pub positions: HashMap<String, f64>,
-    pub durations: HashMap<String, f64>,
-    pub updated_at: f64,
-}
+/// Watch progress per film: the core's record (same rules as the other apps).
+pub use tmovie_core::library::WatchRecord as Watch;
+use tmovie_core::library::EpisodeRef;
 
-impl Watch {
-    pub fn progress(&self, ep: &str) -> f64 {
-        match self.durations.get(ep) { Some(d) if *d > 0.0 => (self.positions.get(ep).copied().unwrap_or(0.0) / d).min(1.0), _ => 0.0 }
-    }
-    pub fn last_progress(&self) -> f64 { self.progress(&self.episode_slug) }
-    pub fn minutes_left(&self) -> Option<i64> {
-        let d = *self.durations.get(&self.episode_slug)?;
-        (d > 0.0).then(|| (((d - self.positions.get(&self.episode_slug).copied().unwrap_or(0.0)) / 60.0) as i64).max(1))
-    }
-}
+/// Stored films come back without the fields the core derives.
+fn ready(mut w: Watch) -> Watch { w.film = w.film.prepare(); w }
 
 pub fn history() -> Vec<Watch> {
-    let mut all: Vec<Watch> = get::<HashMap<String, Watch>>("tm.hist").unwrap_or_default().into_values().collect();
+    let mut all: Vec<Watch> = get::<HashMap<String, Watch>>("tm.hist").unwrap_or_default().into_values().map(ready).collect();
     all.sort_by(|a, b| b.updated_at.total_cmp(&a.updated_at));
     all
 }
 
-pub fn watch(slug: &str) -> Option<Watch> { get::<HashMap<String, Watch>>("tm.hist")?.remove(slug) }
+pub fn watch(slug: &str) -> Option<Watch> { get::<HashMap<String, Watch>>("tm.hist")?.remove(slug).map(ready) }
 
 #[allow(clippy::too_many_arguments)]
 pub fn save_watch(film: &Film, server: usize, episode: usize, name: &str, ep_slug: &str, position: f64, duration: f64) {
     let mut all: HashMap<String, Watch> = get("tm.hist").unwrap_or_default();
-    let w = all.entry(film.slug.clone()).or_insert_with(|| Watch { film: film.clone(), ..Default::default() });
-    w.film = film.clone();
-    w.server = server;
-    w.episode = episode;
-    w.episode_name = name.to_string();
-    w.episode_slug = ep_slug.to_string();
-    w.positions.insert(ep_slug.to_string(), position);
-    if duration > 0.0 { w.durations.insert(ep_slug.to_string(), duration); }
-    w.updated_at = js_sys::Date::now();
-    let w = w.clone();
+    let w = tmovie_core::library::record_watch(all.remove(&film.slug), film.clone(), EpisodeRef { server: server as u32, index: episode as u32 },
+        name.to_string(), ep_slug.to_string(), position, duration, js_sys::Date::now());
+    all.insert(film.slug.clone(), w.clone());
     set("tm.hist", &all);
     crate::account::push_watch(&w, false);
 }
@@ -86,7 +61,7 @@ pub fn clear_saved() {
 }
 
 /// "Danh sách của tôi", newest first.
-pub fn saved() -> Vec<Film> { get("tm.list").unwrap_or_default() }
+pub fn saved() -> Vec<Film> { get::<Vec<Film>>("tm.list").unwrap_or_default().into_iter().map(Film::prepare).collect() }
 
 pub fn is_saved(slug: &str) -> bool { saved().iter().any(|f| f.slug == slug) }
 

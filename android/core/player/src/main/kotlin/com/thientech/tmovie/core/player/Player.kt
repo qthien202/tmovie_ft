@@ -3,8 +3,9 @@ package com.thientech.tmovie.core.player
 import android.content.Context
 import android.content.Intent
 import com.thientech.tmovie.core.data.Library
-import com.thientech.tmovie.core.model.FilmDetail
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.model.Detail
+import com.thientech.tmovie.core.model.detailToJson
+import com.thientech.tmovie.core.model.startEpisode
 
 /** Entry points for playback, used by every screen with a Play button. */
 object Player {
@@ -13,10 +14,10 @@ object Player {
 
     /** Plays `servers[server].serverData[index]`, resuming at the saved second. */
     /** [fromDetail]: the film's detail page is underneath, so the player needn't offer it. */
-    fun play(context: Context, detail: FilmDetail, server: Int, index: Int, fromDetail: Boolean = false) {
+    fun play(context: Context, detail: Detail, server: Int, index: Int, fromDetail: Boolean = false) {
         context.startActivity(
             Intent(context, activity)
-                .putExtra(PlayerActivity.EXTRA_DETAIL, PhimApi.json.encodeToString(FilmDetail.serializer(), detail))
+                .putExtra(PlayerActivity.EXTRA_DETAIL, detailToJson(detail))
                 .putExtra(PlayerActivity.EXTRA_SERVER, server)
                 .putExtra(PlayerActivity.EXTRA_INDEX, index)
                 .putExtra(PlayerActivity.EXTRA_FROM_DETAIL, fromDetail)
@@ -36,22 +37,10 @@ object Player {
         )
     }
 
-    /** "Phát" / "Tiếp tục": the last watched episode, else the first playable one. False when nothing plays. */
-    fun start(context: Context, detail: FilmDetail, fromDetail: Boolean = false): Boolean {
-        val servers = detail.episodes.orEmpty().map { it.serverData.orEmpty() }
-        Library.record(detail.slug)?.let { r ->
-            if (servers.getOrNull(r.serverIndex)?.getOrNull(r.episodeIndex)?.streamUrl != null) {
-                play(context, detail, r.serverIndex, r.episodeIndex, fromDetail)
-                return true
-            }
-        }
-        servers.forEachIndexed { s, list ->
-            val i = list.indexOfFirst { it.streamUrl != null }
-            if (i >= 0) {
-                play(context, detail, s, i, fromDetail)
-                return true
-            }
-        }
-        return false
+    /** "Phát" / "Tiếp tục": the last watched episode, else the first playable one (tmovie-core decides). False when nothing plays. */
+    fun start(context: Context, detail: Detail, fromDetail: Boolean = false): Boolean {
+        val at = startEpisode(detail, Library.record(detail.film.slug)) ?: return false
+        play(context, detail, at.server.toInt(), at.index.toInt(), fromDetail)
+        return true
     }
 }

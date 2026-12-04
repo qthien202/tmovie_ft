@@ -66,3 +66,5 @@ analysis.txt
 # Agent tooling
 .agents/
 skills-lock.json
+# Rust workspace build output
+/target/

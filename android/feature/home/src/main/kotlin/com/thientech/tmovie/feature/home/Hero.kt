@@ -1,7 +1,7 @@
 package com.thientech.tmovie.feature.home
 
 import androidx.compose.ui.text.font.FontWeight
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.rust.Core
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.runtime.produceState
@@ -66,7 +66,7 @@ import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.TMovieType
 import com.thientech.tmovie.core.designsystem.cinematic
 import com.thientech.tmovie.core.designsystem.glass
-import com.thientech.tmovie.core.model.FilmItem
+import com.thientech.tmovie.core.model.Film
 import com.thientech.tmovie.core.ui.PlayFilmButton
 import com.thientech.tmovie.core.ui.SaveButton
 import com.thientech.tmovie.core.ui.SaveStyle
@@ -81,7 +81,7 @@ import kotlinx.coroutines.delay
  * depth from device tilt, a muted autoplay preview, and a centred title / Play + Add cluster.
  */
 @Composable
-fun HeroPager(films: List<FilmItem>, art: Map<String, String>, tint: Color, pager: PagerState, scrollOffset: () -> Float) {
+fun HeroPager(films: List<Film>, art: Map<String, String>, tint: Color, pager: PagerState, scrollOffset: () -> Float) {
     val reduceMotion = rememberReduceMotion()
     val powerSave = rememberPowerSave()
     val autoplaySetting by Settings.heroAutoplay.collectAsStateWithLifecycle()
@@ -124,7 +124,7 @@ fun HeroPager(films: List<FilmItem>, art: Map<String, String>, tint: Color, page
             HeroPage(
                 film = film,
                 rank = page + 1,
-                art = art[film.slug] ?: film.thumbImage,
+                art = art[film.slug] ?: film.thumb,
                 tint = tint,
                 pageOffset = { (pager.currentPage - page) + pager.currentPageOffsetFraction },
                 kenBurns = { kenBurns.value },
@@ -150,7 +150,7 @@ fun HeroPager(films: List<FilmItem>, art: Map<String, String>, tint: Color, page
 
 @Composable
 private fun HeroPage(
-    film: FilmItem,
+    film: Film,
     rank: Int,
     art: String?,
     tint: Color,
@@ -195,7 +195,7 @@ private fun HeroPage(
             ),
         )
         val story by produceState("", film.slug) {
-            value = runCatching { PhimApi.shared.detail(film.slug).content.orEmpty() }.getOrDefault("")
+            value = runCatching { Core.api.detail(film.slug).content.orEmpty() }.getOrDefault("")
                 .replace(Regex("<[^>]+>"), "").replace("&nbsp;", " ").replace("&amp;", "&").trim()
         }
         Column(
@@ -234,7 +234,7 @@ private fun HeroPage(
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(facts(film), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 film.quality?.takeIf { it.isNotBlank() }?.let { HeroBadge(it) }
-                film.lang?.takeIf { it.isNotBlank() }?.let { HeroBadge(if (it.contains("thuyết", true) || it.contains("lồng", true)) "TM" else "VS") }
+                film.lang?.takeIf { it.isNotBlank() }?.let { HeroBadge(film.langBadge) }
             }
             Text(
                 story, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -268,15 +268,5 @@ private fun HeroBadge(text: String) {
     )
 }
 
-/** "Phim bộ · Tình cảm · Hành động · 2026" */
-private fun facts(film: FilmItem): String = (
-    listOf(
-        when (film.type) {
-            "series" -> "Phim bộ"
-            "single" -> "Phim lẻ"
-            "tvshows" -> "TV Show"
-            "hoathinh" -> "Hoạt hình"
-            else -> null
-        },
-    ) + film.category.orEmpty().take(2).map { it.name } + film.year?.toString()
-    ).filterNotNull().joinToString(" · ")
+/** "Phim bộ · Tình cảm · Hành động · 2026" (tmovie-core's line). */
+private fun facts(film: Film): String = film.factsLine

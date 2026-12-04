@@ -46,10 +46,11 @@ import com.thientech.tmovie.core.designsystem.SectionTitle
 import com.thientech.tmovie.core.designsystem.TMovieColors
 import com.thientech.tmovie.core.designsystem.TMovieType
 import com.thientech.tmovie.core.designsystem.glass
-import com.thientech.tmovie.core.model.FilmCategory
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Category
+import com.thientech.tmovie.core.model.Filter
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 import com.thientech.tmovie.core.ui.ListRoute
 import com.thientech.tmovie.core.ui.Pager
 import com.thientech.tmovie.core.ui.bleed
@@ -68,13 +69,13 @@ fun SearchScreen() {
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     val pager = remember { Pager(Source.Search("")) }
-    var trending by remember { mutableStateOf<List<FilmItem>>(emptyList()) }
-    var genres by remember { mutableStateOf<List<FilmCategory>>(emptyList()) }
+    var trending by remember { mutableStateOf<List<Film>>(emptyList()) }
+    var genres by remember { mutableStateOf<List<Category>>(emptyList()) }
     val trimmed = query.trim()
 
     LaunchedEffect(Unit) {
-        trending = runCatching { PhimApi.shared.list(Source.Type("phim-moi-cap-nhat")).items }.getOrDefault(emptyList())
-        genres = runCatching { PhimApi.shared.taxonomy(PhimApi.Taxonomy.Genres) }.getOrDefault(emptyList())
+        trending = runCatching { Core.api.list(Source.Type("phim-moi-cap-nhat"), 1, Filter()).items }.getOrDefault(emptyList())
+        genres = runCatching { Core.api.taxonomy(false) }.getOrDefault(emptyList())
     }
     LaunchedEffect(trimmed) {
         if (trimmed.length < 2) return@LaunchedEffect
@@ -140,7 +141,7 @@ fun SearchScreen() {
                 fullSpan("top/${film.slug}") {
                     val sourceId = "top-search/${film.slug}"
                     Row(Modifier.fillMaxWidth().clickable { nav.openFilm(film.route(sourceId)) }, verticalAlignment = Alignment.CenterVertically) {
-                        RemoteImage(film.thumbImage, Modifier.width(140.dp).height(78.dp).sharedFilm(sourceId).clip(RoundedCornerShape(6.dp)))
+                        RemoteImage(film.thumb, Modifier.width(140.dp).height(78.dp).sharedFilm(sourceId).clip(RoundedCornerShape(6.dp)))
                         Text(film.name, color = Color.White, fontSize = 15.sp, maxLines = 2, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                         Icon(Icons.Filled.PlayCircleOutline, null, tint = Color.White)
                     }

@@ -41,9 +41,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thientech.tmovie.core.designsystem.TMovieColors
-import com.thientech.tmovie.core.model.FilmItem
-import com.thientech.tmovie.core.network.PhimApi
-import com.thientech.tmovie.core.network.Source
+import com.thientech.tmovie.core.model.Film
+import com.thientech.tmovie.core.model.Filter
+import com.thientech.tmovie.core.rust.Core
+import com.thientech.tmovie.core.model.Source
 import kotlinx.coroutines.delay
 
 private val keys = "abcdefghijklmnopqrstuvwxyz1234567890".map(Char::toString)
@@ -54,16 +55,16 @@ private val keys = "abcdefghijklmnopqrstuvwxyz1234567890".map(Char::toString)
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun SearchTab(onOpen: (FilmItem) -> Unit, editRequest: Int = 0) {
+fun SearchTab(onOpen: (Film) -> Unit, editRequest: Int = 0) {
     var query by rememberSaveable { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<FilmItem>?>(null) }
+    var results by remember { mutableStateOf<List<Film>?>(null) }
     val firstKey = remember { FocusRequester() }
     LaunchedEffect(query) {
         val q = query.trim()
         if (q.isNotEmpty()) delay(400)
         results = null
         val source = if (q.isEmpty()) Source.Type("phim-moi-cap-nhat") else Source.Search(q)
-        results = runCatching { PhimApi.shared.list(source).items }.getOrDefault(emptyList())
+        results = runCatching { Core.api.list(source, 1, Filter()).items }.getOrDefault(emptyList())
     }
     // The remote's search key lands on the keyboard.
     LaunchedEffect(editRequest) {

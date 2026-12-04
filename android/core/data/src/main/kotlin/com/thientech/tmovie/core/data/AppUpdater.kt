@@ -3,7 +3,7 @@ package com.thientech.tmovie.core.data
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.rust.Core
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,8 +31,8 @@ object AppUpdater {
     suspend fun check(currentVersion: String, keyword: String = "mobile"): AppUpdate? = runCatching {
         withContext(Dispatchers.IO) {
             val request = Request.Builder().url(LATEST).header("Accept", "application/vnd.github+json").build()
-            val body = PhimApi.defaultClient.newCall(request).execute().use { it.body?.string() } ?: return@withContext null
-            val release = PhimApi.json.decodeFromString(Release.serializer(), body)
+            val body = Core.http.newCall(request).execute().use { it.body?.string() } ?: return@withContext null
+            val release = lenientJson.decodeFromString(Release.serializer(), body)
             val apk = release.assets.firstOrNull { it.name.endsWith(".apk") && it.name.contains(keyword, true) } ?: return@withContext null
             val version = release.tag.removePrefix("v")
             if (isNewer(currentVersion, version)) AppUpdate(version, release.body.orEmpty(), apk.url) else null
@@ -42,7 +42,7 @@ object AppUpdater {
     /** Streams the APK into the cache dir, reporting bytes done and total (total ≤ 0 when unknown). */
     suspend fun download(context: Context, url: String, onProgress: (done: Long, total: Long) -> Unit): File = withContext(Dispatchers.IO) {
         val out = File(context.cacheDir, "updates/tmovie_update.apk").apply { parentFile?.mkdirs(); delete() }
-        PhimApi.defaultClient.newCall(Request.Builder().url(url).build()).execute().use { res ->
+        Core.http.newCall(Request.Builder().url(url).build()).execute().use { res ->
             val body = res.body ?: error("empty body")
             val total = body.contentLength()
             body.byteStream().use { input ->
@@ -83,3 +83,6 @@ object AppUpdater {
         return false
     }
 }
+
+/** For the small JSON documents this module reads itself (release info, access answers). */
+internal val lenientJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }

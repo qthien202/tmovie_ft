@@ -64,10 +64,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.thientech.tmovie.core.data.WatchRecord
+import com.thientech.tmovie.core.model.WatchRecord
+import com.thientech.tmovie.core.data.lastProgress
+import com.thientech.tmovie.core.data.progress
 import com.thientech.tmovie.core.designsystem.RemoteImage
 import com.thientech.tmovie.core.designsystem.TMovieColors
-import com.thientech.tmovie.core.model.FilmItem
+import com.thientech.tmovie.core.model.Film
 
 /**
  * 10-foot layout (Netflix / Apple TV): overscan-safe margins, content past the collapsed nav,
@@ -244,10 +246,10 @@ private fun Captioned(modifier: Modifier, title: String, subtitle: String?, card
 
 /** Landscape still + title: the default card everywhere. */
 @Composable
-fun WideCard(film: FilmItem, onClick: () -> Unit, modifier: Modifier = Modifier.width(Tv.CardWidth), onFocus: () -> Unit = {}, focusRequester: FocusRequester = remember { FocusRequester() }) {
+fun WideCard(film: Film, onClick: () -> Unit, modifier: Modifier = Modifier.width(Tv.CardWidth), onFocus: () -> Unit = {}, focusRequester: FocusRequester = remember { FocusRequester() }) {
     Captioned(modifier, film.name, null) { report ->
         FocusCard(onClick, Modifier.fillMaxWidth().aspectRatio(16f / 9f), focusRequester = focusRequester, onFocusChange = { report(it); if (it) onFocus() }) {
-            RemoteImage(film.thumbImage ?: film.posterImage, Modifier.fillMaxSize(), film.name)
+            RemoteImage(film.thumb ?: film.poster, Modifier.fillMaxSize(), film.name)
         }
     }
 }
@@ -255,12 +257,12 @@ fun WideCard(film: FilmItem, onClick: () -> Unit, modifier: Modifier = Modifier.
 /** "Xem tiếp": the still with a progress line, and how much is left. */
 @Composable
 fun ContinueCard(record: WatchRecord, onClick: () -> Unit, modifier: Modifier = Modifier.width(Tv.CardWidth), onFocus: () -> Unit = {}, focusRequester: FocusRequester = remember { FocusRequester() }) {
-    val slug = record.lastEpisodeSlug
+    val slug = record.episodeSlug
     val left = ((record.durations[slug] ?: 0.0) - (record.positions[slug] ?: 0.0)) / 60
     val sub = listOfNotNull(record.episodeName.ifBlank { null }, if (left >= 1) "còn ${left.toInt()} phút" else null).joinToString(" · ")
     Captioned(modifier, record.film.name, sub.ifBlank { null }) { report ->
         FocusCard(onClick, Modifier.fillMaxWidth().aspectRatio(16f / 9f), focusRequester = focusRequester, onFocusChange = { report(it); if (it) onFocus() }) {
-            RemoteImage(record.film.thumbImage, Modifier.fillMaxSize(), record.film.name)
+            RemoteImage(record.film.thumb, Modifier.fillMaxSize(), record.film.name)
             Box(Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(record.lastProgress.coerceIn(0.02f, 1f)).background(TMovieColors.BrandLight))
             }
@@ -270,7 +272,7 @@ fun ContinueCard(record: WatchRecord, onClick: () -> Unit, modifier: Modifier = 
 
 /** Netflix's Top 10: a big outlined rank beside the poster. */
 @Composable
-fun RankCard(rank: Int, film: FilmItem, onClick: () -> Unit, onFocus: () -> Unit = {}) {
+fun RankCard(rank: Int, film: Film, onClick: () -> Unit, onFocus: () -> Unit = {}) {
     var focused by remember { mutableStateOf(false) }
     Box(Modifier.width(Tv.PosterWidth + Tv.RankWidth).zIndex(if (focused) 1f else 0f)) {
         Text(
@@ -282,14 +284,14 @@ fun RankCard(rank: Int, film: FilmItem, onClick: () -> Unit, onFocus: () -> Unit
         FocusCard(
             onClick, Modifier.align(Alignment.CenterEnd).width(Tv.PosterWidth).aspectRatio(2f / 3f),
             onFocusChange = { focused = it; if (it) onFocus() },
-        ) { RemoteImage(film.posterImage ?: film.thumbImage, Modifier.fillMaxSize(), film.name) }
+        ) { RemoteImage(film.poster ?: film.thumb, Modifier.fillMaxSize(), film.name) }
     }
 }
 
 @Composable
-fun PosterCard(film: FilmItem, onClick: () -> Unit, onFocus: () -> Unit = {}, focusRequester: FocusRequester = remember { FocusRequester() }) {
+fun PosterCard(film: Film, onClick: () -> Unit, onFocus: () -> Unit = {}, focusRequester: FocusRequester = remember { FocusRequester() }) {
     FocusCard(onClick, Modifier.width(Tv.PosterWidth).aspectRatio(2f / 3f), focusRequester = focusRequester, onFocusChange = { if (it) onFocus() }) {
-        RemoteImage(film.posterImage ?: film.thumbImage, Modifier.fillMaxSize(), film.name)
+        RemoteImage(film.poster ?: film.thumb, Modifier.fillMaxSize(), film.name)
     }
 }
 
@@ -314,12 +316,6 @@ fun Badge(text: String, modifier: Modifier = Modifier) {
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
-
-/** "2024 · Vietsub · Tập 12". */
-fun FilmItem.metaLine(): String = listOfNotNull(year?.takeIf { it > 0 }?.toString(), lang, episodeCurrent).joinToString("  ·  ")
-
-/** "Hành động · Tình cảm · Hàn Quốc". */
-fun FilmItem.genreLine(): String = (category.orEmpty().take(3) + country.orEmpty().take(1)).mapNotNull { it.name }.joinToString("  ·  ")
 
 /**
  * Full-bleed key art fading into the canvas on the left and bottom (Apple TV / Netflix billboard).

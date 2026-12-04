@@ -45,24 +45,27 @@ import com.thientech.tmovie.core.designsystem.Pill
 import com.thientech.tmovie.core.designsystem.cinematic
 import com.thientech.tmovie.core.designsystem.pressScale
 import com.thientech.tmovie.core.designsystem.rememberInteraction
-import com.thientech.tmovie.core.model.FilmCategory
-import com.thientech.tmovie.core.network.PhimApi
+import com.thientech.tmovie.core.model.Category
+import com.thientech.tmovie.core.rust.Core
 import kotlinx.coroutines.delay
 
 /**
  * "Thể loại ⌄" / "Quốc gia ⌄" pill that opens a Netflix-style full-screen list. Picking opens that
  * genre/country page, or, with [filter], hands the pick back (null = "Tất cả") and shows [title].
  */
+/** Which list the picker shows. */
+enum class Taxonomy { Genres, Countries }
+
 @Composable
 fun GenrePickerPill(
     selected: String? = null,
-    kind: PhimApi.Taxonomy = PhimApi.Taxonomy.Genres,
+    kind: Taxonomy = Taxonomy.Genres,
     title: String? = null,
-    filter: ((FilmCategory?) -> Unit)? = null,
+    filter: ((Category?) -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     val nav = rememberNavigator()
-    val genres = kind == PhimApi.Taxonomy.Genres
+    val genres = kind == Taxonomy.Genres
     Pill(title ?: if (genres) "Thể loại" else "Quốc gia", onClick = { open = true }, selected = title != null) {
         Icon(Icons.Filled.KeyboardArrowDown, null, tint = if (title != null) Color.Black else Color.White, modifier = Modifier.size(18.dp))
     }
@@ -93,7 +96,7 @@ fun CountryShelf() {
         item("all") { CountryTile("🌏", "Tất cả") { showAll = true } }
     }
     if (showAll) {
-        GenrePicker(null, PhimApi.Taxonomy.Countries, showsAll = false, onDismiss = { showAll = false }) { c ->
+        GenrePicker(null, Taxonomy.Countries, showsAll = false, onDismiss = { showAll = false }) { c ->
             showAll = false
             if (c != null) nav.openList(ListRoute.country(c.name.orEmpty(), c.slug.orEmpty()))
         }
@@ -122,9 +125,9 @@ private fun CountryTile(flag: String, name: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun GenrePicker(selected: String?, kind: PhimApi.Taxonomy, showsAll: Boolean, onDismiss: () -> Unit, onPick: (FilmCategory?) -> Unit) {
-    var genres by remember { mutableStateOf<List<FilmCategory>>(emptyList()) }
-    LaunchedEffect(Unit) { genres = runCatching { PhimApi.shared.taxonomy(kind) }.getOrDefault(emptyList()) }
+private fun GenrePicker(selected: String?, kind: Taxonomy, showsAll: Boolean, onDismiss: () -> Unit, onPick: (Category?) -> Unit) {
+    var genres by remember { mutableStateOf<List<Category>>(emptyList()) }
+    LaunchedEffect(Unit) { genres = runCatching { Core.api.taxonomy(kind == Taxonomy.Countries) }.getOrDefault(emptyList()) }
     PickerOverlay(
         (if (showsAll) listOf(null to "Tất cả") else emptyList()) + genres.map { it.slug to it.name.orEmpty() },
         selected, onDismiss,
