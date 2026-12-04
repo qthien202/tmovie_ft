@@ -151,7 +151,7 @@ pub fn ContinueCard(w: store::Watch) -> impl IntoView {
     let n = nav();
     let busy = RwSignal::new(false);
     let img = store::frame(&w.film.slug).unwrap_or_else(|| w.film.thumb.clone().unwrap_or_default());
-    let ep = api::ep_label(&w.episode_name);
+    let ep = tmovie_core::library::watch_label(&w);
     let pct = tmovie_core::library::watch_progress(&w, w.episode_slug.clone()).max(0.03) * 100.0;
     let left = tmovie_core::library::minutes_left(&w);
     let slug = w.film.slug.clone();

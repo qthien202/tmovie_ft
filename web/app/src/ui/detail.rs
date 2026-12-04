@@ -80,7 +80,7 @@ pub fn DetailPage(film: Film) -> impl IntoView {
                     } }}
                     <div class="play-wide press" class:off=move || d.with(|d| d.is_none()) on:click=play>
                         <Icon d=ic::PLAY fill=true />
-                        <span>{move || record().map(|w| format!("Tiếp tục {}", api::ep_label(&w.episode_name))).unwrap_or_else(|| "Phát".into())}</span>
+                        <span>{move || record().map(|w| format!("Tiếp tục {}", tmovie_core::library::watch_label(&w))).unwrap_or_else(|| "Phát".into())}</span>
                     </div>
                     {move || failed.get().then(|| view! { <div class="retry" on:click=move |_| load()>"Không tải được phim · Thử lại"</div> })}
                     {move || d.get().and_then(|d| d.content).map(|c| view! {
@@ -194,7 +194,7 @@ fn Episodes(d: Detail, stills: Vec<String>) -> impl IntoView {
                     let slug = ep.slug.clone().unwrap_or_default();
                     let progress = rec.as_ref().map(|w| tmovie_core::library::watch_progress(w, slug.clone())).unwrap_or(0.0);
                     let now = rec.as_ref().is_some_and(|w| w.server as usize == s && w.episode as usize == i);
-                    let name = ep.name.clone().filter(|x| !x.is_empty()).unwrap_or_else(|| format!("Tập {}", i + 1));
+                    let name = ep.label.clone();
                     let off = ep.stream.as_deref().is_none();
                     view! {
                         <div class="ep-row" class:off=off on:click=move |_| {

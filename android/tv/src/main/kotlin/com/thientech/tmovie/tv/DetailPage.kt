@@ -130,7 +130,7 @@ fun DetailPage(film: Film, top: Boolean, onOpen: (Film) -> Unit) {
                             val label = when {
                                 d == null -> "Đang tải…"
                                 !d.playable -> "Chưa có tập để xem"
-                                record != null -> "Tiếp tục · ${record.episodeName.ifBlank { "Tập ${record.episode.toInt() + 1}" }}"
+                                record != null -> "Tiếp tục · ${com.thientech.tmovie.core.model.watchLabel(record)}"
                                 else -> "Phát"
                             }
                             Chip(label, { if (d != null && top) Player.start(context, d, fromDetail = true) }, focusRequester = play) { fg ->
@@ -173,7 +173,7 @@ fun DetailPage(film: Film, top: Boolean, onOpen: (Film) -> Unit) {
                         RoundedCornerShape(10.dp),
                     ) { focused ->
                         Box(Modifier.fillMaxSize().background(if (focused) Color.White else if (i == current && record != null) TMovieColors.Brand.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.1f)))
-                        Text(ep.name ?: "Tập ${i + 1}", color = if (focused) Color.Black else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        Text(ep.label, color = if (focused) Color.Black else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.Center).padding(horizontal = 10.dp))
                         if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(4.dp).background(TMovieColors.BrandLight))
                     }

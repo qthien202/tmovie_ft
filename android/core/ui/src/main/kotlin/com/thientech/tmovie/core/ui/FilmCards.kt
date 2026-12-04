@@ -86,9 +86,9 @@ fun PosterCard(film: Film, sourceId: String, modifier: Modifier = Modifier, widt
             .clickable(interaction, indication = null) { nav.openFilm(film.route(sourceId)) },
     ) {
         RemoteImage(film.poster, Modifier.matchParentSize(), film.name)
-        film.episodeCurrent?.takeIf { it.isNotBlank() && !it.equals("full", true) }?.let {
+        film.badge?.let {
             Text(
-                it.replace("Hoàn Tất", "Trọn bộ"),
+                it,
                 color = Color.White,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -149,7 +149,7 @@ fun ContinueCard(record: WatchRecord, modifier: Modifier = Modifier) {
             ContinueFrames.file(context, record.film.slug).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
         }
     }
-    val episode = record.episodeName.let { if (it.isNotEmpty() && it.all(Char::isDigit)) "Tập ${it.toInt()}" else it }
+    val episode = com.thientech.tmovie.core.model.watchLabel(record)
     val left = record.durations[record.episodeSlug]?.takeIf { it > 0 }?.let { d ->
         maxOf(1, ((d - (record.positions[record.episodeSlug] ?: 0.0)) / 60).toInt())
     }

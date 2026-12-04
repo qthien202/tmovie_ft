@@ -69,7 +69,7 @@ pub fn Player(p: Play) -> impl IntoView {
 
     let ep = move |s: usize, i: usize| det.with_value(|d| d.episodes.get(s).and_then(|sv| sv.server_data.get(i).cloned()));
     let cur = move || ep(server.get(), index.get());
-    let ep_name = move || cur().map(|e| api::ep_label(e.name.as_deref().unwrap_or(""))).unwrap_or_default();
+    let ep_name = move || cur().map(|e| e.label).unwrap_or_default();
     let next_index = move || {
         let at = tmovie_core::library::EpisodeRef { server: server.get() as u32, index: index.get() as u32 };
         det.with_value(|d| tmovie_core::library::next_episode(d, at)).map(|n| n.index as usize)
@@ -478,7 +478,7 @@ pub fn Player(p: Play) -> impl IntoView {
             {move || offline.get().then(|| view! { <div class="offline glass"><Icon d=ic::WIFI_OFF />"Mất kết nối mạng · sẽ tự phát lại khi có mạng"</div> })}
             {move || next_card().then(|| {
                 let i = next_index().unwrap_or(0);
-                let name = ep(server.get_untracked(), i).and_then(|e| e.name).map(|x| api::ep_label(&x)).unwrap_or_default();
+                let name = ep(server.get_untracked(), i).map(|e| e.label).unwrap_or_default();
                 view! {
                     <div class="nextc glass" class:up=move || controls.get()>
                         <div class="th"><Img src=film_s.with_value(|f| f.thumb.clone().unwrap_or_default()) /><b>{move || (dur.get() - pos.get()).ceil().max(0.0).to_string()}</b></div>

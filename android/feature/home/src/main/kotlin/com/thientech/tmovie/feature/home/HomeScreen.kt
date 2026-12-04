@@ -245,9 +245,9 @@ private fun Top10Shelf(vm: HomeViewModel) {
                         ),
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp).offset(y = 12.dp),
                     )
-                    film.episodeCurrent?.takeIf { it.isNotBlank() && !it.equals("full", true) }?.let {
+                    film.badge?.let {
                         Text(
-                            it.replace("Hoàn Tất", "Trọn bộ"), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            it, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                             modifier = Modifier.background(TMovieColors.Brand, RoundedCornerShape(bottomEnd = 9.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
                         )
                     }

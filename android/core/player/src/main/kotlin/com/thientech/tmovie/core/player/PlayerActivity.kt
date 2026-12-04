@@ -280,7 +280,7 @@ class PlayerActivity : ComponentActivity() {
                     gestures = gestures,
                     title = detail.film.name,
                     episodeName = episode?.name.orEmpty(),
-                    nextEpisodeName = nextIndex?.let { episodes[it].name ?: "Tập ${it + 1}" },
+                    nextEpisodeName = nextIndex?.let { episodes[it].label },
                     nextThumb = detail.film.thumb,
                     visible = controlsVisible,
                     locked = locked,

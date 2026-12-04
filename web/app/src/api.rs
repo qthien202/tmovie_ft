@@ -37,7 +37,6 @@ pub async fn taxonomy(kind: &str) -> Vec<Category> { api().taxonomy(kind == "quo
 pub async fn hot() -> Option<Hot> { api().hot().await }
 pub async fn home_hero() -> tmovie_core::model::HomeHero { api().home_hero().await }
 
-pub fn ep_label(name: &str) -> String { tmovie_core::text::ep_label(name.into()) }
 pub fn plain(html: &str) -> String { tmovie_core::text::plain_text(html.into()) }
 pub fn tmdb(path: &str, size: &str) -> String { tmovie_core::text::tmdb_image(Some(path.into()), size.into()).unwrap_or_default() }
 pub fn enc(s: &str) -> String { js_sys::encode_uri_component(s).as_string().unwrap_or_default() }

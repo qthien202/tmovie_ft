@@ -88,7 +88,7 @@ fun EpisodeList(detail: Detail, record: WatchRecord?, stills: List<String>, play
                     if (progress > 0) ProgressStrip(progress, Modifier.align(Alignment.BottomCenter))
                 }
                 Column {
-                    Text(ep.name ?: "Tập ${i + 1}", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(ep.label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     if (isLast) Text("Đang xem", color = TMovieColors.Brand, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }

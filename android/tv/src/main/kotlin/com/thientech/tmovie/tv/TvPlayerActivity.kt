@@ -197,7 +197,7 @@ class TvPlayerActivity : ComponentActivity() {
                     Pivot(Tv.Start) {
                         LazyRow(Modifier.focusRestorer(), state, PaddingValues(start = Tv.Start, end = Tv.End, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             itemsIndexed(episodes, { i, _ -> i }) { i, ep ->
-                                val label = ep.name ?: "Tập ${i + 1}"
+                                val label = ep.label
                                 if (i == index) Chip(label, {}, selected = true, focusRequester = focus)
                                 else Chip(label, { switchTo(server, i) })
                             }
