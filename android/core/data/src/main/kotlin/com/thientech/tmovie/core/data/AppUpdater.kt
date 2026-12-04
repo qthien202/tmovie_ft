@@ -19,7 +19,7 @@ data class AppUpdate(val version: String, val notes: String, val apkUrl: String)
  * and offer it when its tag is a newer semver than the installed version.
  */
 object AppUpdater {
-    private const val LATEST = "https://api.github.com/repos/qthien202/tmovie_ft/releases/latest"
+    private const val LATEST = "https://api.github.com/repos/qthien202/tmovie/releases/latest"
 
     @Serializable private class Release(
         @SerialName("tag_name") val tag: String = "",

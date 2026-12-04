@@ -150,7 +150,7 @@ Bottom stack (:75-96):
 - Every scrolling screen adds 120dp bottom padding to clear the bar.
 
 ### Update prompt (`ui/UpdatePrompt.kt`)
-- Release builds only. Checks GitHub `https://api.github.com/repos/qthien202/tmovie_ft/releases/latest` with keyword "mobile" (`data/AppUpdater.kt:22`).
+- Release builds only. Checks GitHub `https://api.github.com/repos/qthien202/tmovie/releases/latest` with keyword "mobile" (`data/AppUpdater.kt:22`).
 - Dialog (:109-200):
   - Black 55% scrim. Tapping outside dismisses, except while downloading.
   - Card: max width 420, 24dp margin, radius 28, Surface background plus a Brand 45% radial glow from the top-left (radius 700px), 1dp border white 25%→5%, 24dp padding.
@@ -213,7 +213,7 @@ Bottom stack (:75-96):
 - The header doesn't change on scroll; content scrolls under it.
 
 ### Hero data (`HomeViewModel.kt:89-130`)
-- **Source 1**: HotList JSON `https://raw.githubusercontent.com/qthien202/tmovie_ft/hot-data/hot.json` (`net/HotList.kt:16`).
+- **Source 1**: HotList JSON `https://raw.githubusercontent.com/qthien202/tmovie/hot-data/hot.json` (`net/HotList.kt:16`).
   - Hero = films that aren't animation, first 12 (requires at least 5).
   - top10 = `hot.series`, first 10.
 - **Fallback**: rank by KKPhim views over `phim-bo` p1+p2 and `phim-le` p1.

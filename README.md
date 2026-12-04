@@ -53,7 +53,7 @@
 ## 📂 Project Structure
 
 ```text
-tmovie_ft/
+tmovie/
 ├── ios/
 │   ├── App/Sources/            # Thin app target: @main, tab shell, route → screen mapping
 │   ├── TMovieKit/Sources/
@@ -89,7 +89,7 @@ The PhimAPI catalogue can't be sorted by popularity, so "what's hot" comes from 
 1. A crawler in the private core reads Netflix's public weekly Top 10 for Vietnam (TV and films).
 2. It searches PhimAPI for each title and matches by original name.
 3. [`.github/workflows/hot.yml`](.github/workflows/hot.yml) runs the crawler every 6 hours. It publishes the result as `hot.json` on the `hot-data` branch, a single force-pushed commit.
-4. The apps read `https://raw.githubusercontent.com/qthien202/tmovie_ft/hot-data/hot.json`. If that's unavailable, they fall back to ranking currently updating titles by view count.
+4. The apps read `https://raw.githubusercontent.com/qthien202/tmovie/hot-data/hot.json`. If that's unavailable, they fall back to ranking currently updating titles by view count.
 
 ---
 
@@ -98,8 +98,8 @@ The PhimAPI catalogue can't be sorted by popularity, so "what's hot" comes from 
 **Requirements:** Xcode 26, [Tuist](https://tuist.dev) 4, and an iPhone or simulator on iOS 17 or later.
 
 ```bash
-git clone --recurse-submodules git@github.com:qthien202/tmovie_ft.git   # needs access to the private core
-cd tmovie_ft/ios
+git clone --recurse-submodules git@github.com:qthien202/tmovie.git   # needs access to the private core
+cd tmovie/ios
 tuist generate              # creates TMovie.xcworkspace (gitignored)
 open TMovie.xcworkspace     # set your signing team, then run
 ```
