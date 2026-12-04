@@ -192,7 +192,8 @@ fn Hero(data: HomeData, settled: RwSignal<usize>, scroll_y: RwSignal<f64>) -> im
     Effect::new(move |prev: Option<Option<TimeoutHandle>>| {
         if let Some(Some(h)) = prev { h.clear(); }
         let s = settled.get();
-        set_timeout_with_handle(move || if !touching.get_untracked() { go_to((s + 1) % count) }, Duration::from_millis(if autoplay { 30_000 } else { 8_000 })).ok()
+        // The hero can be gone by then (try_: no panic on a disposed signal).
+        set_timeout_with_handle(move || if touching.try_get_untracked() == Some(false) { go_to((s + 1) % count) }, Duration::from_millis(if autoplay { 30_000 } else { 8_000 })).ok()
     });
     view! {
         <div class="hero" style:transform=move || format!("translateY({}px)", scroll_y.get() * 0.35)>
@@ -286,7 +287,7 @@ fn HeroVideo(url: String, muted: RwSignal<bool>, previewing: RwSignal<bool>) -> 
     let v = NodeRef::<leptos::html::Video>::new();
     let start = StoredValue::new(0.0f64);
     let shown = RwSignal::new(false);
-    let h = set_timeout_with_handle(move || if let Some(el) = v.get_untracked() { glue::attach(&el, &url) }, Duration::from_millis(1500)).ok();
+    let h = set_timeout_with_handle(move || if let Some(el) = v.get_untracked() { glue::attach(&el, &url, 0.0) }, Duration::from_millis(1500)).ok();
     on_cleanup(move || {
         if let Some(h) = h { h.clear(); }
         if let Some(el) = v.get_untracked() { let _ = el.pause(); glue::detach(&el); }

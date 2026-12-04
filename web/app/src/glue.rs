@@ -5,7 +5,7 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(js_namespace = tm)]
-    pub fn attach(v: &web_sys::HtmlVideoElement, url: &str);
+    pub fn attach(v: &web_sys::HtmlVideoElement, url: &str, start: f64);
     #[wasm_bindgen(js_namespace = tm)]
     pub fn detach(v: &web_sys::HtmlVideoElement);
     #[wasm_bindgen(js_namespace = tm)]
@@ -42,9 +42,12 @@ pub fn ios() -> bool {
     ua.contains("iPhone") || ua.contains("iPad") || ua.contains("iPod") || (ua.contains("Macintosh") && n.max_touch_points() > 1)
 }
 
-pub fn reduce_motion() -> bool {
-    web_sys::window().and_then(|w| w.match_media("(prefers-reduced-motion: reduce)").ok().flatten()).map(|m| m.matches()).unwrap_or(false)
-}
+fn media(q: &str) -> bool { web_sys::window().and_then(|w| w.match_media(q).ok().flatten()).is_some_and(|m| m.matches()) }
+
+pub fn reduce_motion() -> bool { media("(prefers-reduced-motion: reduce)") }
+
+/// A mouse (or trackpad), whatever the window size: the player keeps its desktop controls and never turns sideways.
+pub fn mouse() -> bool { media("(hover: hover) and (pointer: fine)") }
 
 /// The app's own box (see #app in app.css), which on iOS is taller than `innerHeight`.
 pub fn win() -> (f64, f64) {

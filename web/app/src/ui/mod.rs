@@ -317,6 +317,8 @@ fn Shell() -> impl IntoView {
                 <span class="tn" class:on=move || n.stack.with(|s| matches!(s.last(), Some((_, Route::List(t, _))) if t == label))
                     on:click=move |_| n.list(label, Source::Type(slug.into()))>{label}</span>
             }).collect_view()}
+            <GenrePickerPill countries=true />
+            <GenrePickerPill countries=false />
             <span class="tn-gap"></span>
             <span class="tn-ic" class:on=move || n.tab.get() == 2 && n.stack.with(|s| s.is_empty()) aria-label="Tìm kiếm" on:click=move |_| go(2)>
                 <svg viewBox="0 0 24 24"><path d=TABS[2].1[0] /><path d=TABS[2].1[1] /></svg>

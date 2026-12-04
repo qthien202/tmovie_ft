@@ -32,19 +32,39 @@
 // Small browser glue the Rust app calls (window.tm): HLS attach, frame grab, tint sampling, PiP, wake lock, share.
 window.tm = {
   // Through /hls (ad breaks removed) when the stream's CDN lets Cloudflare fetch it, else the original playlist.
-  attach(v, raw) {
+  // Safari plays HLS itself; Chrome answers "maybe" but can't, so it gets hls.js.
+  native(v) { return !window.chrome && v.canPlayType('application/vnd.apple.mpegurl'); },
+  hls() {
+    return this._lib ||= window.Hls ? Promise.resolve() : new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js'; s.onload = ok; s.onerror = () => { this._lib = null; no(); };
+      document.head.appendChild(s);
+    });
+  },
+  // `start`: where to resume (s), so hls.js fetches from there instead of from 0 and then seeking.
+  attach(v, raw, start) {
     this.detach(v);
     const token = v._tok = {};
     const proxied = '/hls?u=' + encodeURIComponent(raw);
-    fetch(proxied).then(r => (r.ok ? proxied : raw), () => raw).then(url => {
+    // The library loads while the playlist is checked, not after.
+    const lib = this.native(v) ? Promise.resolve() : this.hls();
+    // A stream host that hangs shouldn't hang the player: after 8 s the original playlist is tried directly.
+    Promise.all([fetch(proxied, { signal: AbortSignal.timeout(8000) }).then(r => (r.ok ? proxied : raw), () => raw), lib]).then(([url]) => {
       if (v._tok !== token) return;
-      // Safari plays HLS itself; Chrome answers "maybe" but can't, so it gets hls.js.
-      if (!window.chrome && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = url; v.play().catch(() => {}); return; }
-      const go = () => { if (v._tok !== token || v._hls) return; const h = new Hls({ maxBufferLength: 30 }); h.loadSource(url); h.attachMedia(v); v._hls = h; v.play().catch(() => {}); };
-      if (window.Hls) return go();
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js'; s.onload = go; document.head.appendChild(s);
-    });
+      if (this.native(v)) { v.src = url; v.play().catch(() => {}); return; }
+      // Back buffer capped so a two-hour film doesn't fill the browser's media quota and stall.
+      const h = new Hls({ maxBufferLength: 30, backBufferLength: 60, capLevelToPlayerSize: true, startPosition: start > 5 ? start : -1 });
+      let tries = 0;
+      h.on(Hls.Events.ERROR, (_, d) => {
+        if (!d.fatal || v._hls !== h) return;
+        if (++tries > 4) { h.destroy(); v._hls = null; v.dispatchEvent(new Event('hlsfail')); return; }
+        if (d.type === Hls.ErrorTypes.MEDIA_ERROR) return h.recoverMediaError();
+        // No playlist yet: ask for it again; otherwise carry on loading segments.
+        setTimeout(() => v._hls === h && (h.levels?.length ? h.startLoad() : h.loadSource(url)), 1000 * tries);
+      });
+      h.on(Hls.Events.FRAG_BUFFERED, () => { tries = 0; });
+      h.loadSource(url); h.attachMedia(v); v._hls = h; v.play().catch(() => {});
+    }, () => v._tok === token && v.dispatchEvent(new Event('hlsfail')));
   },
   detach(v) { v._tok = null; if (v._hls) { v._hls.destroy(); v._hls = null; } if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } },
   snap(v) {
