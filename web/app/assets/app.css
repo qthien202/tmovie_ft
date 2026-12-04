@@ -114,7 +114,7 @@ img { -webkit-user-drag:none; display:block; }
 .picker-close svg { width:26px; height:26px; }
 .menu-veil { position:absolute; inset:0; z-index:110; }
 .menu { position:absolute; z-index:111; min-width:200px; max-width:calc(100% - 16px); max-height:min(60vh, 60lvh); overflow-y:auto; border-radius:8px; background:#1C2126; padding:8px 0; box-shadow:0 8px 24px rgba(0,0,0,.5); }
-.menu .it { padding:12px 16px; font-size:15px; cursor:pointer; display:flex; justify-content:space-between; gap:16px; } .menu .it:active { background:rgba(255,255,255,.08); }
+.menu .it { padding:12px 16px; font-size:15px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:16px; } .menu .it svg { width:20px; height:20px; color:var(--brand-light); } .menu .it:active { background:rgba(255,255,255,.08); }
 .menu .it.red { color:var(--red); } .menu hr { border:0; height:1px; background:rgba(255,255,255,.12); margin:8px 0; }
 
 /* ---------- Home (feature/home) ---------- */
@@ -471,7 +471,7 @@ img[src=""] { display:none; }
   .page.film .d-art { height:auto; aspect-ratio:16/9; border-radius:16px 16px 0 0; overflow:hidden; transform:none !important; animation:panelin .45s var(--cine) both; }
   @keyframes panelin { from { translate:0 40px; opacity:0; } }
   .page.film .d-art .g { background:linear-gradient(90deg, rgba(18,22,26,.85), rgba(18,22,26,.2) 55%, transparent), linear-gradient(transparent 45%, var(--surface)); }
-  .page.film .d-col { margin-top:calc(min(1080px, 100vw - 2 * var(--gut)) * -.3); gap:24px; padding-bottom:36px; background:linear-gradient(transparent, var(--surface) 22%); border-radius:0 0 16px 16px;
+  .page.film .d-col { margin-top:calc(min(1080px, 100vw - 2 * var(--gut)) * -.3); gap:24px; padding-bottom:36px; background:linear-gradient(transparent, var(--surface) calc(min(1080px, 100vw - 2 * var(--gut)) * .3)); border-radius:0 0 16px 16px;
     box-shadow:0 40px 80px rgba(0,0,0,.6); animation:panelin .45s var(--cine) both; }
   .page.film .d-block { padding:0 44px; max-width:none; }
   .page.film .d-block .title28 { font-size:48px; line-height:52px; max-width:640px; }
